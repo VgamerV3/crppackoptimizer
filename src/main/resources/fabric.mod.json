@@ -1,0 +1,40 @@
+{
+ "schemaVersion": 1,
+ "id": "crppackoptimizer",
+ "version": "${version}",
+ "name": "CRP Pack Optimizer",
+ "description": "Faster, crash-safe loading of the Cartier Roleplay server resource pack. Based on PackForge by Teenkung123 (MIT).",
+ "authors": [
+  "VgamerV (Cartier Roleplay)"
+ ],
+ "contributors": [
+  "Teenkung123 (PackForge)"
+ ],
+ "license": "MIT",
+ "icon": "assets/crppackoptimizer/icon.png",
+ "environment": "client",
+ "entrypoints": {
+  "main": [
+   "ro.cartierrp.crppackoptimizer.fabric.PackForgeFabric"
+  ],
+  "client": [
+   "ro.cartierrp.crppackoptimizer.fabric.PackForgeFabricClient"
+  ]
+ },
+ "mixins": [
+  "crppackoptimizer.mixins.json",
+  {
+   "config": "crppackoptimizer.client.mixins.json",
+   "environment": "client"
+  }
+ ],
+ "accessWidener": "crppackoptimizer.accesswidener",
+ "depends": {
+  "fabricloader": ">=0.19.5",
+  "minecraft": "~26.3",
+  "java": ">=25"
+ },
+ "breaks": {
+  "packforge": "*"
+ }
+}

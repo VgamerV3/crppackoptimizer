@@ -1,0 +1,46 @@
+// Fabric, Minecraft 26.3 only. Based on PackForge by Teenkung123 (MIT), single-target build.
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.17.16'
+}
+
+version = providers.gradleProperty('mod_version').get()
+group = providers.gradleProperty('maven_group').get()
+base { archivesName = 'crppackoptimizer' }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+
+loom {
+	splitEnvironmentSourceSets()
+	accessWidenerPath = file('src/main/resources/crppackoptimizer.accesswidener')
+	mods { crppackoptimizer { sourceSet sourceSets.main; sourceSet sourceSets.client } }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+	minecraft "com.mojang:minecraft:${providers.gradleProperty('minecraft_version').get()}"
+	implementation "net.fabricmc:fabric-loader:${providers.gradleProperty('loader_version').get()}"
+	['asm', 'asm-analysis', 'asm-commons', 'asm-tree', 'asm-util'].each { runtimeOnly "org.ow2.asm:${it}:9.10.1" }
+	runtimeOnly 'net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7'
+	compileOnly(annotationProcessor('io.github.llamalad7:mixinextras-fabric:0.5.5'))
+	testImplementation sourceSets.client.output
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testImplementation 'com.google.code.gson:gson:2.11.0'
+	testImplementation 'org.apache.commons:commons-compress:1.27.1'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.17'
+}
+
+processResources {
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') { expand version: version }
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+jar {
+	from('LICENSE') { rename { 'LICENSE_crppackoptimizer' } }
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+}

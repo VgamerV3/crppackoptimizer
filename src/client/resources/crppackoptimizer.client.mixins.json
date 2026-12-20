@@ -1,0 +1,38 @@
+{
+	"required": true,
+	"package": "ro.cartierrp.crppackoptimizer.client.mixin",
+	"plugin": "ro.cartierrp.crppackoptimizer.client.mixin.compat.GuiCompatMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"atlas.SpriteLoaderMixin",
+		"atlas.SpriteResourceLoaderMixin",
+		"atlas.SpriteContentsMixin",
+		"atlas.TextureAtlasMixin",
+		"atlas.TextureUtilMixin",
+		"atlas.ParallelMipMixin",
+		"compat.ShaderManagerCompatMixin",
+		"compat.MinecraftGui26_1Mixin",
+		"compat.Gui26_2Mixin",
+		"config.PackSelectionScreenMixin",
+		"font.FontManagerPreparationAccessor",
+		"font.FontManagerMixin",
+		"font.FontProviderGlyphMapAccessor",
+		"font.FontSetMixin",
+		"font.SpaceProviderDefinitionCodecMixin",
+		"model.FaceBakeryMixin",
+		"model.ModelManagerMixin",
+		"options.OptionsMixin",
+		"startup.GuiStartupMixin",
+		"startup.MainStartupMixin",
+		"startup.MinecraftStartupMixin",
+		"ui.LoadingOverlayMixin",
+		"observe.LoadingOverlayTraceMixin",
+		"shader.ShaderManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

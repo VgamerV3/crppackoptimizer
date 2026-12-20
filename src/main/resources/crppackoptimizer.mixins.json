@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "ro.cartierrp.crppackoptimizer.mixin",
+	"plugin": "ro.cartierrp.crppackoptimizer.mixin.compat.OptimizationMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"loader.FilePackResourcesMixin",
+		"loader.PathPackResourcesMixin",
+		"loader.ZipIoSupplierReadReuseMixin",
+		"loader.SharedZipFileAccessAccessor",
+		"loader.SharedZipFileAccessMixin",
+		"observe.ReloadableResourceManagerMixin",
+		"observe.SimpleReloadInstanceMixin",
+		"startup.UtilExecutorMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
