@@ -12,6 +12,7 @@ import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.TextureFilteringMethod;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.GlobalSettingsUniform;
@@ -41,6 +42,7 @@ import java.util.Optional;
  */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererResolutionMixin {
+	@Shadow @Final private Minecraft minecraft;
 	@Shadow @Final private GameRenderState gameRenderState;
 	@Shadow @Final private GlobalSettingsUniform globalSettingsUniform;
 	@Shadow @Final @Mutable private RenderTarget mainRenderTarget;
@@ -50,6 +52,8 @@ public abstract class GameRendererResolutionMixin {
 	@Unique private RenderTarget crppackoptimizer$savedNativeTarget;
 	@Unique private TextureTarget crppackoptimizer$scaledHud3dTarget;
 	@Unique private RenderTarget crppackoptimizer$savedNativeHud3dTarget;
+	@Unique private TextureTarget crppackoptimizer$scaledEntityOutlineTarget;
+	@Unique private RenderTarget crppackoptimizer$savedNativeEntityOutlineTarget;
 	@Unique private boolean crppackoptimizer$worldScaledThisFrame;
 
 	@Inject(method = "render", at = @At("HEAD"))
@@ -73,6 +77,7 @@ public abstract class GameRendererResolutionMixin {
 		this.crppackoptimizer$worldScaledThisFrame = false;
 		this.crppackoptimizer$savedNativeTarget = null;
 		this.crppackoptimizer$savedNativeHud3dTarget = null;
+		this.crppackoptimizer$savedNativeEntityOutlineTarget = null;
 		int winW = this.gameRenderState.windowRenderState.width;
 		int winH = this.gameRenderState.windowRenderState.height;
 		long gameTime = this.gameRenderState.shouldRenderLevel ? this.gameRenderState.levelRenderState.gameTime : 0L;
@@ -110,6 +115,29 @@ public abstract class GameRendererResolutionMixin {
 				null,
 				GpuFormat.D32_FLOAT
 			);
+			if (this.crppackoptimizer$scaledEntityOutlineTarget != null) {
+				this.crppackoptimizer$scaledEntityOutlineTarget.destroyBuffers();
+			}
+			this.crppackoptimizer$scaledEntityOutlineTarget = new TextureTarget(
+				"CRP Scaled Entity Outline",
+				target.width(),
+				target.height(),
+				GpuFormat.RGBA8_UNORM,
+				null
+			);
+		} else if (this.crppackoptimizer$scaledEntityOutlineTarget == null
+			|| this.crppackoptimizer$scaledEntityOutlineTarget.width != target.width()
+			|| this.crppackoptimizer$scaledEntityOutlineTarget.height != target.height()) {
+			if (this.crppackoptimizer$scaledEntityOutlineTarget != null) {
+				this.crppackoptimizer$scaledEntityOutlineTarget.destroyBuffers();
+			}
+			this.crppackoptimizer$scaledEntityOutlineTarget = new TextureTarget(
+				"CRP Scaled Entity Outline",
+				target.width(),
+				target.height(),
+				GpuFormat.RGBA8_UNORM,
+				null
+			);
 		}
 		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
 			this.crppackoptimizer$scaledWorldTarget.getColorTexture(),
@@ -121,6 +149,10 @@ public abstract class GameRendererResolutionMixin {
 		this.crppackoptimizer$savedNativeHud3dTarget = this.hud3DTarget;
 		this.mainRenderTarget = this.crppackoptimizer$scaledWorldTarget;
 		this.hud3DTarget = this.crppackoptimizer$scaledHud3dTarget;
+		if (this.minecraft != null && this.minecraft.levelRenderer != null) {
+			this.crppackoptimizer$savedNativeEntityOutlineTarget = this.minecraft.levelRenderer.entityOutlineTarget;
+			this.minecraft.levelRenderer.entityOutlineTarget = this.crppackoptimizer$scaledEntityOutlineTarget;
+		}
 		this.crppackoptimizer$worldScaledThisFrame = true;
 		this.crppackoptimizer$updateGlobalSettingsSize(target.width(), target.height());
 	}
@@ -144,8 +176,13 @@ public abstract class GameRendererResolutionMixin {
 		if (nativeHud3d != null) {
 			this.hud3DTarget = nativeHud3d;
 		}
+		if (this.crppackoptimizer$savedNativeEntityOutlineTarget != null
+			&& this.minecraft != null && this.minecraft.levelRenderer != null) {
+			this.minecraft.levelRenderer.entityOutlineTarget = this.crppackoptimizer$savedNativeEntityOutlineTarget;
+		}
 		this.crppackoptimizer$savedNativeTarget = null;
 		this.crppackoptimizer$savedNativeHud3dTarget = null;
+		this.crppackoptimizer$savedNativeEntityOutlineTarget = null;
 		this.crppackoptimizer$worldScaledThisFrame = false;
 
 		int winW = this.gameRenderState.windowRenderState.width;
@@ -163,8 +200,13 @@ public abstract class GameRendererResolutionMixin {
 			if (this.crppackoptimizer$savedNativeHud3dTarget != null) {
 				this.hud3DTarget = this.crppackoptimizer$savedNativeHud3dTarget;
 			}
+			if (this.crppackoptimizer$savedNativeEntityOutlineTarget != null
+				&& this.minecraft != null && this.minecraft.levelRenderer != null) {
+				this.minecraft.levelRenderer.entityOutlineTarget = this.crppackoptimizer$savedNativeEntityOutlineTarget;
+			}
 			this.crppackoptimizer$savedNativeTarget = null;
 			this.crppackoptimizer$savedNativeHud3dTarget = null;
+			this.crppackoptimizer$savedNativeEntityOutlineTarget = null;
 			this.crppackoptimizer$worldScaledThisFrame = false;
 		}
 	}
@@ -178,6 +220,10 @@ public abstract class GameRendererResolutionMixin {
 		if (this.crppackoptimizer$scaledHud3dTarget != null) {
 			this.crppackoptimizer$scaledHud3dTarget.destroyBuffers();
 			this.crppackoptimizer$scaledHud3dTarget = null;
+		}
+		if (this.crppackoptimizer$scaledEntityOutlineTarget != null) {
+			this.crppackoptimizer$scaledEntityOutlineTarget.destroyBuffers();
+			this.crppackoptimizer$scaledEntityOutlineTarget = null;
 		}
 		GuiCacheFbo.destroy();
 		FontBitmapLruCache.flushAllDeferredCloses();

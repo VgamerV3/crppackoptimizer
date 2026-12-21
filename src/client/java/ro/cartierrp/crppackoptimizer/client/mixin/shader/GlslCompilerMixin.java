@@ -54,7 +54,7 @@ public abstract class GlslCompilerMixin {
 		if (!FeatureFlags.reloadOptimizerEnabled() || source == null || shaderType == null) {
 			return original.call(name, source, shaderType, defines, includeSource);
 		}
-		String key = crppackoptimizer$computeSpvCacheKey(source, shaderType, defines, includeSource);
+		String key = crppackoptimizer$computeSpvCacheKey(name, source, shaderType, defines, includeSource);
 		if (key == null) {
 			return original.call(name, source, shaderType, defines, includeSource);
 		}
@@ -84,6 +84,7 @@ public abstract class GlslCompilerMixin {
 
 	@Unique
 	private String crppackoptimizer$computeSpvCacheKey(
+		String name,
 		String source,
 		ShaderType type,
 		ShaderDefines defines,
@@ -91,6 +92,7 @@ public abstract class GlslCompilerMixin {
 	) {
 		StringBuilder sb = new StringBuilder(512);
 		sb.append("v").append(ShaderDiskCache.SCHEMA_VERSION)
+			.append('|').append(name == null ? "" : name)
 			.append('|').append(type.name())
 			.append('|').append(this.isZeroToOne)
 			.append('|').append(this.shaderDrawParameters)
@@ -132,18 +134,19 @@ public abstract class GlslCompilerMixin {
 				}
 				Identifier id = Identifier.tryParse(rawRef);
 				if (id == null) {
-					continue;
+					return null;
 				}
 				ShaderSource.CachedIncludeSource inc = includeSource.getInclude(id);
-				if (inc != null) {
-					String content = crppackoptimizer$readIncludeContent(inc);
-					String hash = IncludeSourceHashRegistry.hashFor(inc.includeResultPtr());
-					if (content == null || hash == null) {
-						return null;
-					}
-					acc.append(rawRef).append('=').append(hash).append('\n');
-					queue.add(content);
+				if (inc == null) {
+					return null;
 				}
+				String content = crppackoptimizer$readIncludeContent(inc);
+				String hash = IncludeSourceHashRegistry.hashFor(inc.includeResultPtr());
+				if (content == null || hash == null) {
+					return null;
+				}
+				acc.append(rawRef).append('=').append(hash).append('\n');
+				queue.add(content);
 			}
 		}
 		return acc.toString();

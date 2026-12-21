@@ -138,15 +138,7 @@ public final class WorldResolutionScaler {
 	}
 
 	public static boolean isDeadAnimationPostPass(Identifier chainId, String passName, boolean realismActive) {
-		if (realismActive || passName == null) {
-			return false;
-		}
-		boolean isAnimChain = chainId != null && "crpanimations".equals(chainId.getNamespace());
-		boolean isAnimPass = passName.contains("crpanimations");
-		if (!isAnimChain && !isAnimPass) {
-			return false;
-		}
-		return passName.contains("body_mark");
+		return false;
 	}
 
 	public static float currentAutoScale() {

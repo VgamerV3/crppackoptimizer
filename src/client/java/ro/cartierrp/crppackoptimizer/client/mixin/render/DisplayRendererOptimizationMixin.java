@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3fc;
 import org.spongepowered.asm.mixin.Mixin;
@@ -62,6 +63,13 @@ public abstract class DisplayRendererOptimizationMixin<T extends Display, S, ST 
 		if (entity.getWidth() > 0.0f && entity.getHeight() > 0.0f) {
 			return;
 		}
+		Minecraft mc = Minecraft.getInstance();
+		Entity cam = mc != null ? mc.getCameraEntity() : null;
+		Entity player = mc != null ? mc.player : null;
+		double distSq = cam != null ? entity.distanceToSqr(cam) : 0.0;
+		if (CrpEntitySafety.isProtectedEntity(entity, cam, player, distSq)) {
+			return;
+		}
 		double radius = 1.25;
 		Display.RenderState state = entity.renderState();
 		if (state != null) {
@@ -78,10 +86,11 @@ public abstract class DisplayRendererOptimizationMixin<T extends Display, S, ST 
 				radius = Math.max(0.75, Math.min(16.0, maxScale * 0.875 + transLen + 0.5));
 			}
 		}
-		double x = entity.getX();
-		double y = entity.getY();
-		double z = entity.getZ();
-		cir.setReturnValue(new AABB(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius));
+		Vec3 pos = entity.getPosition(partialTick);
+		cir.setReturnValue(new AABB(
+			pos.x - radius, pos.y - radius, pos.z - radius,
+			pos.x + radius, pos.y + radius, pos.z + radius
+		));
 	}
 
 	@Inject(

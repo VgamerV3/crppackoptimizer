@@ -59,7 +59,6 @@
 		"render.DisplayTransformThrottleMixin",
 		"render.GameRendererResolutionMixin",
 		"render.GuiCacheRendererMixin",
-		"render.ItemDisplayCacheMixin",
 		"render.LevelExtractorCullingMixin",
 		"render.ParticleGroupCapMixin",
 		"render.PostChainDeadPassMixin",

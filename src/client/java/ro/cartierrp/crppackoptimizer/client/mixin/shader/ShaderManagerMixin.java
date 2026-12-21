@@ -206,6 +206,8 @@ public abstract class ShaderManagerMixin {
 				String incHash = crppackoptimizer$hashInclude(entry.getValue());
 				sb.append(entry.getKey()).append(':').append(incHash).append(',');
 			}
+		} else if (source != null) {
+			sb.append("src=").append(System.identityHashCode(source));
 		}
 		return ShaderDiskCache.sha256Hex(sb.toString());
 	}
