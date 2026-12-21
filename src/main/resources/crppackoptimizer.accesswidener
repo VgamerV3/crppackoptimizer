@@ -46,3 +46,52 @@ accessible	method	net/minecraft/client/renderer/item/CuboidItemModelWrapper	<ini
 accessible	method	com/mojang/renderpearl/backend/opengl/GlProgram	<init>	(ILjava/lang/String;)V
 accessible	field	com/mojang/blaze3d/pipeline/PipelineCache	cache	Ljava/util/Map;
 accessible	field	com/mojang/blaze3d/systems/RenderSystem	currentPipelineCache	Lcom/mojang/blaze3d/pipeline/PipelineCache;
+
+accessible	class	com/mojang/renderpearl/backend/opengl/GlDevice
+accessible	class	com/mojang/renderpearl/backend/opengl/GlCommandEncoder
+accessible	field	com/mojang/renderpearl/backend/opengl/GlCommandEncoder	device	Lcom/mojang/renderpearl/backend/opengl/GlDevice;
+accessible	field	com/mojang/renderpearl/backend/opengl/GlCommandEncoder	readFbo	I
+accessible	field	com/mojang/renderpearl/backend/opengl/GlCommandEncoder	drawFbo	I
+accessible	class	com/mojang/renderpearl/backend/opengl/GlRenderPass
+accessible	class	com/mojang/renderpearl/backend/opengl/GlTransientMemory$Fallback
+accessible	method	com/mojang/renderpearl/backend/opengl/GlTransientMemory	<init>	(Lcom/mojang/renderpearl/backend/opengl/GlDevice;Lcom/mojang/renderpearl/backend/opengl/GlCommandEncoder;)V
+accessible	field	com/mojang/renderpearl/backend/opengl/VertexArray	vertexArrayId	I
+accessible	class	com/mojang/renderpearl/backend/opengl/GlTransientMemory$Fallback$GlAllocation
+accessible	field	com/mojang/renderpearl/backend/opengl/GlTransientMemory$Fallback$GlAllocation	glBuffer	Lcom/mojang/renderpearl/backend/opengl/GlBuffer;
+accessible	field	com/mojang/renderpearl/backend/opengl/GlTransientMemory$Fallback$GlAllocation	hostBuffer	J
+accessible	class	com/mojang/renderpearl/backend/opengl/DirectStateAccess$Emulated
+accessible	class	com/mojang/renderpearl/backend/opengl/VertexArray$Emulated
+accessible	field	com/mojang/renderpearl/backend/opengl/GlTexture	id	I
+accessible	class	net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool
+accessible	class	net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$PendingRecycle
+
+accessible	field	net/minecraft/client/renderer/GameRenderer	mainRenderTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
+mutable	field	net/minecraft/client/renderer/GameRenderer	mainRenderTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
+accessible	field	net/minecraft/client/renderer/PostPass	name	Ljava/lang/String;
+accessible	field	net/minecraft/client/renderer/PostPass	outputTargetId	Lnet/minecraft/resources/Identifier;
+accessible	method	net/minecraft/world/entity/Display	getWidth	()F
+accessible	method	net/minecraft/world/entity/Display	getHeight	()F
+accessible	field	net/minecraft/world/level/chunk/ChunkAccess	structureStarts	Ljava/util/Map;
+mutable	field	net/minecraft/world/level/chunk/ChunkAccess	structureStarts	Ljava/util/Map;
+accessible	field	net/minecraft/world/level/chunk/ChunkAccess	structureReferences	Ljava/util/Map;
+mutable	field	net/minecraft/world/level/chunk/ChunkAccess	structureReferences	Ljava/util/Map;
+accessible	field	net/minecraft/world/level/chunk/ChunkAccess	pendingBlockEntities	Ljava/util/Map;
+mutable	field	net/minecraft/world/level/chunk/ChunkAccess	pendingBlockEntities	Ljava/util/Map;
+accessible	field	net/minecraft/world/level/chunk/ChunkAccess	postProcessing	[Lit/unimi/dsi/fastutil/shorts/ShortList;
+mutable	field	net/minecraft/world/level/chunk/ChunkAccess	postProcessing	[Lit/unimi/dsi/fastutil/shorts/ShortList;
+accessible	field	net/minecraft/world/level/chunk/LevelChunk	gameEventListenerRegistrySections	Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
+mutable	field	net/minecraft/world/level/chunk/LevelChunk	gameEventListenerRegistrySections	Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;
+accessible	field	net/minecraft/world/level/chunk/LevelChunk	blockTicks	Lnet/minecraft/world/ticks/LevelChunkTicks;
+mutable	field	net/minecraft/world/level/chunk/LevelChunk	blockTicks	Lnet/minecraft/world/ticks/LevelChunkTicks;
+accessible	field	net/minecraft/world/level/chunk/LevelChunk	fluidTicks	Lnet/minecraft/world/ticks/LevelChunkTicks;
+mutable	field	net/minecraft/world/level/chunk/LevelChunk	fluidTicks	Lnet/minecraft/world/ticks/LevelChunkTicks;
+mutable	field	net/minecraft/client/renderer/entity/state/ItemDisplayEntityRenderState	item	Lnet/minecraft/client/renderer/item/ItemStackRenderState;
+accessible	method	net/minecraft/client/renderer/culling/Frustum	cubeInFrustum	(DDDDDD)I
+accessible	class	com/mojang/blaze3d/vertex/UberGpuBuffer$StagedAllocationEntry
+accessible	field	com/mojang/blaze3d/vertex/UberGpuBuffer$StagedAllocationEntry	buffer	Lcom/mojang/blaze3d/vertex/StagingBuffer$BufferHandle;
+accessible	field	net/minecraft/client/renderer/StagedVertexBuffer$Draw	quadSorting	Lcom/mojang/blaze3d/vertex/VertexSorting;
+accessible	field	net/minecraft/client/renderer/StagedVertexBuffer$Draw	vertexBufferSlices	Ljava/util/List;
+accessible	field	net/minecraft/client/renderer/StagedVertexBuffer$Draw	vertexOffset	I
+accessible	field	net/minecraft/client/renderer/StagedVertexBuffer$Draw	indexOffset	I
+accessible	method	net/minecraft/client/renderer/StagedVertexBuffer$Draw	indexType	()Lcom/mojang/renderpearl/api/pipeline/IndexType;
+accessible	method	net/minecraft/client/renderer/StagedVertexBuffer$Draw	freeVertexData	()V

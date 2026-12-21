@@ -1,0 +1,197 @@
+package ro.cartierrp.crppackoptimizer.client.mixin.render;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.backend.opengl.DirectStateAccess;
+import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
+import com.mojang.renderpearl.backend.opengl.GlTexture;
+import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
+import net.minecraft.client.TextureFilteringMethod;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.GlobalSettingsUniform;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.GameRenderState;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ro.cartierrp.crppackoptimizer.client.render.ChunkUploadBudgeter;
+import ro.cartierrp.crppackoptimizer.client.render.GuiCacheFbo;
+import ro.cartierrp.crppackoptimizer.client.render.WorldResolutionScaler;
+import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
+import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
+
+import java.util.Optional;
+import java.util.OptionalDouble;
+
+/**
+ * Scales the 3D world render target during renderLevel -> blitEntityOutline -> applyPostEffects,
+ * then upscales back to native resolution before HUD/GUI rendering while respecting CartierRP
+ * minimum resolution floors and UI post-effect native snap rules.
+ */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererResolutionMixin {
+	@Shadow @Final private GameRenderState gameRenderState;
+	@Shadow @Final private GlobalSettingsUniform globalSettingsUniform;
+	@Shadow @Final @Mutable private RenderTarget mainRenderTarget;
+
+	@Unique private TextureTarget crppackoptimizer$scaledWorldTarget;
+	@Unique private RenderTarget crppackoptimizer$savedNativeTarget;
+	@Unique private boolean crppackoptimizer$worldScaledThisFrame;
+
+	@Inject(method = "render", at = @At("HEAD"))
+	private void crppackoptimizer$beginFrameBudgets(CallbackInfo ci) {
+		ChunkUploadBudgeter.beginFrame();
+		String scaleCfg = FeatureFlags.worldResolutionScale();
+		if (WorldResolutionScaler.parseConfiguredScale(scaleCfg) < 0.0f) {
+			WorldResolutionScaler.recordFrameAndUpdateAuto(System.nanoTime(), FeatureFlags.worldResolutionTargetFps());
+		}
+	}
+
+	@Inject(
+		method = "render",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V"
+		)
+	)
+	private void crppackoptimizer$swapToScaledWorldTarget(CallbackInfo ci) {
+		this.crppackoptimizer$worldScaledThisFrame = false;
+		this.crppackoptimizer$savedNativeTarget = null;
+		int winW = this.gameRenderState.windowRenderState.width;
+		int winH = this.gameRenderState.windowRenderState.height;
+		long gameTime = this.gameRenderState.shouldRenderLevel ? this.gameRenderState.levelRenderState.gameTime : 0L;
+		WorldResolutionScaler.ScaledSize target = WorldResolutionScaler.resolveTargetSize(
+			FeatureFlags.worldResolutionScale(),
+			gameTime,
+			this.gameRenderState.requestedPostEffects,
+			CrpHandshakeState.isRealismActive(),
+			winW,
+			winH
+		);
+		if (!target.scaled()) {
+			return;
+		}
+		if (this.crppackoptimizer$scaledWorldTarget == null
+			|| this.crppackoptimizer$scaledWorldTarget.width != target.width()
+			|| this.crppackoptimizer$scaledWorldTarget.height != target.height()) {
+			if (this.crppackoptimizer$scaledWorldTarget != null) {
+				this.crppackoptimizer$scaledWorldTarget.destroyBuffers();
+			}
+			this.crppackoptimizer$scaledWorldTarget = new TextureTarget(
+				"CRP Scaled World",
+				target.width(),
+				target.height(),
+				GpuFormat.RGBA8_UNORM,
+				GpuFormat.D32_FLOAT
+			);
+		}
+		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+			this.crppackoptimizer$scaledWorldTarget.getColorTexture(),
+			this.gameRenderState.guiRenderState.clearColorOverride,
+			this.crppackoptimizer$scaledWorldTarget.getDepthTexture(),
+			0.0
+		);
+		this.crppackoptimizer$savedNativeTarget = this.mainRenderTarget;
+		this.mainRenderTarget = this.crppackoptimizer$scaledWorldTarget;
+		this.crppackoptimizer$worldScaledThisFrame = true;
+		this.crppackoptimizer$updateGlobalSettingsSize(target.width(), target.height());
+	}
+
+	@Inject(
+		method = "render",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/GameRenderer;applyPostEffects()V",
+			shift = At.Shift.AFTER
+		)
+	)
+	private void crppackoptimizer$restoreAndUpscaleWorldTarget(CallbackInfo ci) {
+		if (!this.crppackoptimizer$worldScaledThisFrame || this.crppackoptimizer$savedNativeTarget == null) {
+			return;
+		}
+		RenderTarget nativeTarget = this.crppackoptimizer$savedNativeTarget;
+		TextureTarget scaledTarget = this.crppackoptimizer$scaledWorldTarget;
+		this.mainRenderTarget = nativeTarget;
+		this.crppackoptimizer$savedNativeTarget = null;
+		this.crppackoptimizer$worldScaledThisFrame = false;
+
+		int winW = this.gameRenderState.windowRenderState.width;
+		int winH = this.gameRenderState.windowRenderState.height;
+		if (scaledTarget != null) {
+			crppackoptimizer$upscaleWorldTarget(scaledTarget, nativeTarget, FeatureFlags.worldResolutionLinearFilter());
+		}
+		this.crppackoptimizer$updateGlobalSettingsSize(winW, winH);
+	}
+
+	@Inject(method = "close", at = @At("TAIL"))
+	private void crppackoptimizer$closeScaledTarget(CallbackInfo ci) {
+		if (this.crppackoptimizer$scaledWorldTarget != null) {
+			this.crppackoptimizer$scaledWorldTarget.destroyBuffers();
+			this.crppackoptimizer$scaledWorldTarget = null;
+		}
+		GuiCacheFbo.destroy();
+	}
+
+	@Unique
+	private void crppackoptimizer$updateGlobalSettingsSize(int width, int height) {
+		this.globalSettingsUniform.update(
+			width,
+			height,
+			this.gameRenderState.optionsRenderState.glintStrength,
+			this.gameRenderState.shouldRenderLevel ? this.gameRenderState.levelRenderState.gameTime : 0L,
+			this.gameRenderState.shouldRenderLevel ? this.gameRenderState.levelRenderState.worldPartialTicks : 0.0f,
+			this.gameRenderState.optionsRenderState.menuBackgroundBlurriness,
+			this.gameRenderState.levelRenderState.cameraRenderState.pos,
+			this.gameRenderState.optionsRenderState.textureFiltering == TextureFilteringMethod.RGSS
+		);
+	}
+
+	@Unique
+	private static void crppackoptimizer$upscaleWorldTarget(TextureTarget src, RenderTarget dst, boolean linear) {
+		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		if (encoder instanceof FrontendCommandEncoder frontend
+			&& frontend.backend() instanceof GlCommandEncoder glEncoder
+			&& src.getColorTexture() instanceof GlTexture srcTex
+			&& dst.getColorTexture() instanceof GlTexture dstTex) {
+			DirectStateAccess dsa = glEncoder.device.directStateAccess();
+			dsa.bindFrameBufferTextures(glEncoder.readFbo, srcTex.glId(), 0, 0, 0);
+			dsa.bindFrameBufferTextures(glEncoder.drawFbo, dstTex.glId(), 0, 0, 0);
+			int filter = linear ? 9729 : 9728; // GL_LINEAR : GL_NEAREST
+			dsa.blitFrameBuffers(
+				glEncoder.readFbo, glEncoder.drawFbo,
+				0, 0, src.width, src.height,
+				0, 0, dst.width, dst.height,
+				16384, // GL_COLOR_BUFFER_BIT
+				filter
+			);
+			return;
+		}
+		// Backend-agnostic fallback pass for non-OpenGL backends.
+		try (RenderPass pass = encoder.createRenderPass(
+			() -> "CRP World Upscale",
+			dst.getColorTextureView(),
+			Optional.empty(),
+			dst.getDepthTextureView(),
+			OptionalDouble.empty()
+		)) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT));
+			RenderSystem.bindDefaultUniforms(pass);
+			pass.setUniform(
+				"InSampler",
+				src.getColorTextureView(),
+				RenderSystem.getSamplerCache().getClampToEdge(linear ? FilterMode.LINEAR : FilterMode.NEAREST)
+			);
+			pass.draw(0, 3, 1, 0);
+		}
+	}
+}

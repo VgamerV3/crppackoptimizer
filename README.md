@@ -44,6 +44,27 @@ Allocate 4 GB of RAM in the launcher if available.
   `apply()` bursts.
 - **Keep-alive and timeout resilience**: replies to server keep-alive packets immediately on the Netty event loop while
   a resource reload is active, synchronizes deferred packets, and raises the client read timeout handler from 30s to 90s.
+- **3D internal resolution scaling and dead post-pass skip**: configurable 3D world render-target scaling (`0.5` to `1.0`
+  or `"auto"` EMA dynamic scaler targeting 30 FPS) with CartierRP minimum resolution floors, automatic `1.0x` native
+  snap during UI/menu post-effects (`crpuis:*` or negative gameTime), hardware upscale blit before HUD rendering, and
+  dead `crpanimations` `body_mark`/`state_copy` pass skipping when realism is inactive.
+- **RenderPearl OpenGL 4.0 optimization suite**: `GL_STREAM_DRAW` buffer hints, exact sub-range non-persistent mapping,
+  CPU-mirrored dirty-range batch flushing for `DynamicGpuDataStorageMapped`, `GlTransientMemory$Fallback` leak fix and
+  lazy host allocation, pipeline/uniform/UBO/sampler/mip-level state shadowing, `VertexArray$Emulated` active-attribute
+  caching and VAO-static divisors, `DirectStateAccess$Emulated` `GL_COPY_WRITE_BUFFER` VAO safety, direct-mapped
+  `StagedVertexBuffer` uploads, 120-frame `GpuBufferPool` idle TTL, zero-alloc `FrameBufferCache` fast lookup, and
+  overlay-safe shadow resets on `GlSurface.present()`.
+- **HUD frame caching, display culling, and upload pacing**: optional 12-15 Hz HUD FBO cache with instant dirty
+  invalidation, CartierRP 7-rule entity safety whitelist, synthesized-AABB frustum culling and static item-state caching
+  for `Display` entities, per-BlockEntity frustum culling, low-tier particle and OpenAL channel caps, and GL 4.0 chunk
+  VBO upload budgeting.
+- **Client tick, audio, chunk, and Netty optimizations**: pure-Java `Options.dataFix` bypass, social/presence polling
+  suppression, `ParticleStatus`-scaled `ClientLevel.animateTick` with per-tick environment attribute caching, pre-handle
+  `LINEAR` sound distance culling, camera-delta dedup, batched JOrbis PCM writes, zero-clone multiplayer light section
+  ingestion, client-side armor-stand/distant-entity push skipping, lazy narrator/keypair/Realms/recipe-book init,
+  telemetry thread suppression, bounded IO worker pools on low-core CPUs, slimmed client `LevelChunk` fields, visual-only
+  `renderFrame` raycast caching, same-tick Netty flush coalescing (always flushing keep-alive/pong immediately), and
+  optional `crp:client_caps` / `crp:perf_hint` handshake support.
 - Diagnostics are locked off: no CSV files are written, no pack assets are dumped, and no pack asset names are logged.
 
 No telemetry and no update checks.

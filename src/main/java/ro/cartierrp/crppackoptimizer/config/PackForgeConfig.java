@@ -80,6 +80,29 @@ public final class PackForgeConfig {
 		public boolean startupAsyncDataParsingEnabled = false;
 		public boolean startupAsyncClassScanEnabled = false;
 		public boolean startupAsyncFontAtlasEnabled = false;
+		// Runtime FPS engine and GL 4.0 suite (v1.4.0)
+		public String worldResolutionScale = "1.0";
+		public boolean worldResolutionLinearFilter = true;
+		public int worldResolutionTargetFps = 30;
+		public boolean skipDeadPostPassesEnabled = true;
+		public boolean renderPearlGl4OptimizationsEnabled = true;
+		public boolean hudFrameCacheEnabled = false;
+		public int hudFrameCacheInterval = 4;
+		public boolean displayEntityCullingEnabled = true;
+		public int displayEntityMaxDistance = 48;
+		public int displaySlerpThrottleDistance = 24;
+		public boolean blockEntityFrustumCullingEnabled = true;
+		public boolean particleCapEnabled = true;
+		public int lowTierParticleCap = 512;
+		public boolean audioChannelCapEnabled = true;
+		public int audioChannelCap = 32;
+		public boolean chunkUploadBudgetEnabled = true;
+		public boolean clientTickOptimizationsEnabled = true;
+		public boolean clientChunkSlimmingEnabled = true;
+		public boolean nettyFlushCoalescingEnabled = true;
+		public boolean crpHandshakeEnabled = true;
+		public boolean lowTierChatCapEnabled = true;
+		public int lowTierChatHistoryLimit = 50;
 	}
 
 	public record SaveResult(boolean successful, String errorMessage) {
@@ -208,6 +231,28 @@ public final class PackForgeConfig {
 		copy.startupAsyncDataParsingEnabled = source.startupAsyncDataParsingEnabled;
 		copy.startupAsyncClassScanEnabled = source.startupAsyncClassScanEnabled;
 		copy.startupAsyncFontAtlasEnabled = source.startupAsyncFontAtlasEnabled;
+		copy.worldResolutionScale = source.worldResolutionScale;
+		copy.worldResolutionLinearFilter = source.worldResolutionLinearFilter;
+		copy.worldResolutionTargetFps = source.worldResolutionTargetFps;
+		copy.skipDeadPostPassesEnabled = source.skipDeadPostPassesEnabled;
+		copy.renderPearlGl4OptimizationsEnabled = source.renderPearlGl4OptimizationsEnabled;
+		copy.hudFrameCacheEnabled = source.hudFrameCacheEnabled;
+		copy.hudFrameCacheInterval = source.hudFrameCacheInterval;
+		copy.displayEntityCullingEnabled = source.displayEntityCullingEnabled;
+		copy.displayEntityMaxDistance = source.displayEntityMaxDistance;
+		copy.displaySlerpThrottleDistance = source.displaySlerpThrottleDistance;
+		copy.blockEntityFrustumCullingEnabled = source.blockEntityFrustumCullingEnabled;
+		copy.particleCapEnabled = source.particleCapEnabled;
+		copy.lowTierParticleCap = source.lowTierParticleCap;
+		copy.audioChannelCapEnabled = source.audioChannelCapEnabled;
+		copy.audioChannelCap = source.audioChannelCap;
+		copy.chunkUploadBudgetEnabled = source.chunkUploadBudgetEnabled;
+		copy.clientTickOptimizationsEnabled = source.clientTickOptimizationsEnabled;
+		copy.clientChunkSlimmingEnabled = source.clientChunkSlimmingEnabled;
+		copy.nettyFlushCoalescingEnabled = source.nettyFlushCoalescingEnabled;
+		copy.crpHandshakeEnabled = source.crpHandshakeEnabled;
+		copy.lowTierChatCapEnabled = source.lowTierChatCapEnabled;
+		copy.lowTierChatHistoryLimit = source.lowTierChatHistoryLimit;
 		return copy;
 	}
 
@@ -281,6 +326,10 @@ public final class PackForgeConfig {
 			} else if (expected.getAsJsonPrimitive().isBoolean()) {
 				if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
 					throw new IllegalArgumentException("Expected boolean for " + name);
+				}
+			} else if (expected.getAsJsonPrimitive().isString()) {
+				if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+					throw new IllegalArgumentException("Expected string for " + name);
 				}
 			} else {
 				if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
@@ -360,6 +409,28 @@ public final class PackForgeConfig {
 		if (!root.has("startupAsyncDataParsingEnabled")) { cfg.startupAsyncDataParsingEnabled = defaults.startupAsyncDataParsingEnabled; changed = true; }
 		if (!root.has("startupAsyncClassScanEnabled")) { cfg.startupAsyncClassScanEnabled = defaults.startupAsyncClassScanEnabled; changed = true; }
 		if (!root.has("startupAsyncFontAtlasEnabled")) { cfg.startupAsyncFontAtlasEnabled = defaults.startupAsyncFontAtlasEnabled; changed = true; }
+		if (!root.has("worldResolutionScale") || cfg.worldResolutionScale == null) { cfg.worldResolutionScale = defaults.worldResolutionScale; changed = true; }
+		if (!root.has("worldResolutionLinearFilter")) { cfg.worldResolutionLinearFilter = defaults.worldResolutionLinearFilter; changed = true; }
+		if (!root.has("worldResolutionTargetFps")) { cfg.worldResolutionTargetFps = defaults.worldResolutionTargetFps; changed = true; }
+		if (!root.has("skipDeadPostPassesEnabled")) { cfg.skipDeadPostPassesEnabled = defaults.skipDeadPostPassesEnabled; changed = true; }
+		if (!root.has("renderPearlGl4OptimizationsEnabled")) { cfg.renderPearlGl4OptimizationsEnabled = defaults.renderPearlGl4OptimizationsEnabled; changed = true; }
+		if (!root.has("hudFrameCacheEnabled")) { cfg.hudFrameCacheEnabled = defaults.hudFrameCacheEnabled; changed = true; }
+		if (!root.has("hudFrameCacheInterval")) { cfg.hudFrameCacheInterval = defaults.hudFrameCacheInterval; changed = true; }
+		if (!root.has("displayEntityCullingEnabled")) { cfg.displayEntityCullingEnabled = defaults.displayEntityCullingEnabled; changed = true; }
+		if (!root.has("displayEntityMaxDistance")) { cfg.displayEntityMaxDistance = defaults.displayEntityMaxDistance; changed = true; }
+		if (!root.has("displaySlerpThrottleDistance")) { cfg.displaySlerpThrottleDistance = defaults.displaySlerpThrottleDistance; changed = true; }
+		if (!root.has("blockEntityFrustumCullingEnabled")) { cfg.blockEntityFrustumCullingEnabled = defaults.blockEntityFrustumCullingEnabled; changed = true; }
+		if (!root.has("particleCapEnabled")) { cfg.particleCapEnabled = defaults.particleCapEnabled; changed = true; }
+		if (!root.has("lowTierParticleCap")) { cfg.lowTierParticleCap = defaults.lowTierParticleCap; changed = true; }
+		if (!root.has("audioChannelCapEnabled")) { cfg.audioChannelCapEnabled = defaults.audioChannelCapEnabled; changed = true; }
+		if (!root.has("audioChannelCap")) { cfg.audioChannelCap = defaults.audioChannelCap; changed = true; }
+		if (!root.has("chunkUploadBudgetEnabled")) { cfg.chunkUploadBudgetEnabled = defaults.chunkUploadBudgetEnabled; changed = true; }
+		if (!root.has("clientTickOptimizationsEnabled")) { cfg.clientTickOptimizationsEnabled = defaults.clientTickOptimizationsEnabled; changed = true; }
+		if (!root.has("clientChunkSlimmingEnabled")) { cfg.clientChunkSlimmingEnabled = defaults.clientChunkSlimmingEnabled; changed = true; }
+		if (!root.has("nettyFlushCoalescingEnabled")) { cfg.nettyFlushCoalescingEnabled = defaults.nettyFlushCoalescingEnabled; changed = true; }
+		if (!root.has("crpHandshakeEnabled")) { cfg.crpHandshakeEnabled = defaults.crpHandshakeEnabled; changed = true; }
+		if (!root.has("lowTierChatCapEnabled")) { cfg.lowTierChatCapEnabled = defaults.lowTierChatCapEnabled; changed = true; }
+		if (!root.has("lowTierChatHistoryLimit")) { cfg.lowTierChatHistoryLimit = defaults.lowTierChatHistoryLimit; changed = true; }
 
 		cfg.atlasCapPx = clamp(cfg.atlasCapPx, 16, 8192);
 		cfg.atlasRetryMaxAttempts = clamp(cfg.atlasRetryMaxAttempts, 1, 10);
@@ -435,7 +506,30 @@ public final class PackForgeConfig {
 		cfg.startupWorkerThreads = clamp(cfg.startupWorkerThreads, 0, Runtime.getRuntime().availableProcessors());
 		cfg.startupThreadPriority = clamp(cfg.startupThreadPriority, Thread.MIN_PRIORITY, Thread.MAX_PRIORITY);
 		cfg.atlasDecodeBatchSize = clamp(cfg.atlasDecodeBatchSize, 16, 4096);
-		return changed || oldTiers != cfg.atlasSplitMaxTiers || oldThreads != cfg.startupWorkerThreads || oldPriority != cfg.startupThreadPriority || oldAtlasDecodeBatch != cfg.atlasDecodeBatchSize;
+		if (cfg.worldResolutionScale == null || cfg.worldResolutionScale.isBlank()) {
+			cfg.worldResolutionScale = "1.0";
+			changed = true;
+		}
+		int oldTargetFps = cfg.worldResolutionTargetFps;
+		cfg.worldResolutionTargetFps = clamp(cfg.worldResolutionTargetFps, 15, 240);
+		int oldHudInterval = cfg.hudFrameCacheInterval;
+		cfg.hudFrameCacheInterval = clamp(cfg.hudFrameCacheInterval, 2, 8);
+		int oldDisplayMax = cfg.displayEntityMaxDistance;
+		cfg.displayEntityMaxDistance = clamp(cfg.displayEntityMaxDistance, 12, 256);
+		int oldSlerpDist = cfg.displaySlerpThrottleDistance;
+		cfg.displaySlerpThrottleDistance = clamp(cfg.displaySlerpThrottleDistance, 8, 128);
+		int oldParticleCap = cfg.lowTierParticleCap;
+		cfg.lowTierParticleCap = clamp(cfg.lowTierParticleCap, 64, 16384);
+		int oldAudioCap = cfg.audioChannelCap;
+		cfg.audioChannelCap = clamp(cfg.audioChannelCap, 16, 255);
+		int oldChatCap = cfg.lowTierChatHistoryLimit;
+		cfg.lowTierChatHistoryLimit = clamp(cfg.lowTierChatHistoryLimit, 20, 100);
+		return changed || oldTiers != cfg.atlasSplitMaxTiers || oldThreads != cfg.startupWorkerThreads
+			|| oldPriority != cfg.startupThreadPriority || oldAtlasDecodeBatch != cfg.atlasDecodeBatchSize
+			|| oldTargetFps != cfg.worldResolutionTargetFps || oldHudInterval != cfg.hudFrameCacheInterval
+			|| oldDisplayMax != cfg.displayEntityMaxDistance || oldSlerpDist != cfg.displaySlerpThrottleDistance
+			|| oldParticleCap != cfg.lowTierParticleCap || oldAudioCap != cfg.audioChannelCap
+			|| oldChatCap != cfg.lowTierChatHistoryLimit;
 	}
 
 	private static int clamp(int value, int min, int max) {

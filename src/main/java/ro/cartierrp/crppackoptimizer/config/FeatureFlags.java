@@ -89,6 +89,28 @@ public final class FeatureFlags {
 	public static boolean startupAsyncClassScanEnabled() { return OptimizationPlan.enabledNow(STARTUP_ASYNC_CLASS_SCAN); }
 	public static boolean startupAsyncFontAtlasEnabled() { return OptimizationPlan.enabledNow(STARTUP_ASYNC_FONT_ATLAS); }
 
+	public static String worldResolutionScale() { return PackForgeConfig.get().worldResolutionScale; }
+	public static boolean worldResolutionLinearFilter() { return PackForgeConfig.get().worldResolutionLinearFilter; }
+	public static int worldResolutionTargetFps() { return PackForgeConfig.get().worldResolutionTargetFps; }
+	public static boolean skipDeadPostPassesEnabled() { return PackForgeConfig.get().skipDeadPostPassesEnabled; }
+	public static boolean renderPearlGl4OptimizationsEnabled() { return PackForgeConfig.get().renderPearlGl4OptimizationsEnabled; }
+	public static boolean hudFrameCacheEnabled() { return PackForgeConfig.get().hudFrameCacheEnabled; }
+	public static int hudFrameCacheInterval() { return PackForgeConfig.get().hudFrameCacheInterval; }
+	public static boolean displayEntityCullingEnabled() { return PackForgeConfig.get().displayEntityCullingEnabled; }
+	public static int displayEntityMaxDistance() { return PackForgeConfig.get().displayEntityMaxDistance; }
+	public static int displaySlerpThrottleDistance() { return PackForgeConfig.get().displaySlerpThrottleDistance; }
+	public static boolean blockEntityFrustumCullingEnabled() { return PackForgeConfig.get().blockEntityFrustumCullingEnabled; }
+	public static boolean particleCapEnabled() { return PackForgeConfig.get().particleCapEnabled; }
+	public static int lowTierParticleCap() { return PackForgeConfig.get().lowTierParticleCap; }
+	public static boolean audioChannelCapEnabled() { return PackForgeConfig.get().audioChannelCapEnabled; }
+	public static int audioChannelCap() { return PackForgeConfig.get().audioChannelCap; }
+	public static boolean chunkUploadBudgetEnabled() { return PackForgeConfig.get().chunkUploadBudgetEnabled; }
+	public static boolean clientTickOptimizationsEnabled() { return PackForgeConfig.get().clientTickOptimizationsEnabled; }
+	public static boolean clientChunkSlimmingEnabled() { return PackForgeConfig.get().clientChunkSlimmingEnabled; }
+	public static boolean nettyFlushCoalescingEnabled() { return PackForgeConfig.get().nettyFlushCoalescingEnabled; }
+	public static boolean crpHandshakeEnabled() { return PackForgeConfig.get().crpHandshakeEnabled; }
+	public static boolean lowTierChatCapEnabled() { return PackForgeConfig.get().lowTierChatCapEnabled; }
+	public static int lowTierChatHistoryLimit() { return PackForgeConfig.get().lowTierChatHistoryLimit; }
 
 	private FeatureFlags() {}
 }

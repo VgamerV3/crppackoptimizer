@@ -4,13 +4,17 @@
 	"plugin": "ro.cartierrp.crppackoptimizer.mixin.compat.OptimizationMixinPlugin",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [
+		"chunk.ClientLevelChunkSlimMixin",
 		"loader.FilePackResourcesMixin",
 		"loader.PathPackResourcesMixin",
 		"loader.ZipIoSupplierReadReuseMixin",
 		"loader.SharedZipFileAccessAccessor",
 		"loader.SharedZipFileAccessMixin",
+		"network.ClientboundCustomPayloadPacketMixin",
 		"network.ConnectionTimeoutMixin",
 		"network.HttpUtilMixin",
+		"network.NettyFlushCoalescingMixin",
+		"network.ServerboundCustomPayloadPacketMixin",
 		"observe.ReloadableResourceManagerMixin",
 		"observe.SimpleReloadInstanceMixin",
 		"startup.UtilExecutorMixin"

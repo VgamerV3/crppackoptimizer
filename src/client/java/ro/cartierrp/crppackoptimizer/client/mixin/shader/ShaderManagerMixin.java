@@ -22,6 +22,7 @@ import ro.cartierrp.crppackoptimizer.client.shader.OitPipelines;
 import ro.cartierrp.crppackoptimizer.client.shader.PipelineCompilePacer;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
+import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -206,15 +207,26 @@ public abstract class ShaderManagerMixin {
 
 	@Unique
 	private static List<RenderPipeline> crppackoptimizer$withoutUnusedOit(List<RenderPipeline> pipelines) {
+		List<RenderPipeline> result = pipelines;
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.options == null || minecraft.options.improvedTransparency().get()) {
-			return pipelines;
+		if (minecraft != null && minecraft.options != null && !minecraft.options.improvedTransparency().get()) {
+			List<RenderPipeline> kept = OitPipelines.withoutOit(result, pipeline -> pipeline.getLocation().getPath());
+			if (kept.size() != result.size()) {
+				CRPPACKOPTIMIZER$LOGGER.info("CRPPackOptimizer: {} Improved Transparency pipelines compile on first use (option is off)",
+					result.size() - kept.size());
+			}
+			result = kept;
 		}
-		List<RenderPipeline> kept = OitPipelines.withoutOit(pipelines, pipeline -> pipeline.getLocation().getPath());
-		if (kept.size() != pipelines.size()) {
-			CRPPACKOPTIMIZER$LOGGER.info("CRPPackOptimizer: {} Improved Transparency pipelines compile on first use (option is off)",
-				pipelines.size() - kept.size());
+		if (CrpHandshakeState.isRealismExplicitlyInactive() && result != null && !result.isEmpty()) {
+			List<RenderPipeline> filtered = new ArrayList<>(result.size());
+			for (RenderPipeline pipeline : result) {
+				if (pipeline == null || pipeline.getLocation() == null
+					|| !"crprealism".equals(pipeline.getLocation().getNamespace())) {
+					filtered.add(pipeline);
+				}
+			}
+			result = filtered;
 		}
-		return kept;
+		return result;
 	}
 }
