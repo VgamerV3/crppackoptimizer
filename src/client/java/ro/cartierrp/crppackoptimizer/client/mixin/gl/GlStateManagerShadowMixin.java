@@ -25,7 +25,9 @@ import java.nio.FloatBuffer;
 public abstract class GlStateManagerShadowMixin {
 	@Inject(method = "_glUseProgram", at = @At("HEAD"), cancellable = true)
 	private static void crppackoptimizer$shadowUseProgram(int program, CallbackInfo ci) {
-		if (FeatureFlags.renderPearlGl4OptimizationsEnabled() && GlStateShadow.tryShadowUseProgram(program)) {
+		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& GlStateShadow.shadowingAllowed()
+			&& GlStateShadow.tryShadowUseProgram(program)) {
 			ci.cancel();
 		}
 	}
@@ -37,14 +39,18 @@ public abstract class GlStateManagerShadowMixin {
 
 	@Inject(method = "_glBindVertexArray", at = @At("HEAD"), cancellable = true)
 	private static void crppackoptimizer$shadowBindVertexArray(int vao, CallbackInfo ci) {
-		if (FeatureFlags.renderPearlGl4OptimizationsEnabled() && GlStateShadow.tryShadowBindVertexArray(vao)) {
+		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& GlStateShadow.shadowingAllowed()
+			&& GlStateShadow.tryShadowBindVertexArray(vao)) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "_glBindBuffer", at = @At("HEAD"), cancellable = true)
 	private static void crppackoptimizer$shadowBindBuffer(int target, int buffer, CallbackInfo ci) {
-		if (FeatureFlags.renderPearlGl4OptimizationsEnabled() && GlStateShadow.tryShadowBindBuffer(target, buffer)) {
+		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& GlStateShadow.shadowingAllowed()
+			&& GlStateShadow.tryShadowBindBuffer(target, buffer)) {
 			ci.cancel();
 		}
 	}
@@ -56,14 +62,18 @@ public abstract class GlStateManagerShadowMixin {
 
 	@Inject(method = "_polygonMode", at = @At("HEAD"), cancellable = true)
 	private static void crppackoptimizer$shadowPolygonMode(int face, int mode, CallbackInfo ci) {
-		if (FeatureFlags.renderPearlGl4OptimizationsEnabled() && GlStateShadow.tryShadowPolygonMode(face, mode)) {
+		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& GlStateShadow.shadowingAllowed()
+			&& GlStateShadow.tryShadowPolygonMode(face, mode)) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "_scissorBox", at = @At("HEAD"), cancellable = true)
 	private static void crppackoptimizer$shadowScissorBox(int x, int y, int w, int h, CallbackInfo ci) {
-		if (FeatureFlags.renderPearlGl4OptimizationsEnabled() && GlStateShadow.tryShadowScissorBox(x, y, w, h)) {
+		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& GlStateShadow.shadowingAllowed()
+			&& GlStateShadow.tryShadowScissorBox(x, y, w, h)) {
 			ci.cancel();
 		}
 	}

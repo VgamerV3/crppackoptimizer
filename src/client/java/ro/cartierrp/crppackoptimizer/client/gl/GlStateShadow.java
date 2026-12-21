@@ -1,6 +1,8 @@
 package ro.cartierrp.crppackoptimizer.client.gl;
 
 import org.lwjgl.opengl.GL33C;
+import ro.cartierrp.crppackoptimizer.platform.PackForgePlatform;
+import ro.cartierrp.crppackoptimizer.platform.PackForgeServices;
 
 import java.util.Arrays;
 
@@ -40,9 +42,31 @@ public final class GlStateShadow {
 
 	private static int bufferGeneration = 1;
 	private static int stateResetGeneration = 1;
+	private static volatile Boolean externalGlWriterDetected;
 
 	static {
 		resetVolatileBindings();
+	}
+
+	/**
+	 * Sodium, Iris, and ImmediatelyFast issue raw LWJGL calls directly without
+	 * going through GlStateManager, so draw-state shadowing must stay bypassed
+	 * when any of them is loaded.
+	 */
+	public static boolean shadowingAllowed() {
+		Boolean cached = externalGlWriterDetected;
+		if (cached != null) {
+			return !cached;
+		}
+		if (!PackForgeServices.isInitialized()) {
+			return true;
+		}
+		PackForgePlatform platform = PackForgeServices.platform();
+		boolean present = platform.isModLoaded("sodium")
+			|| platform.isModLoaded("iris")
+			|| platform.isModLoaded("immediatelyfast");
+		externalGlWriterDetected = present;
+		return !present;
 	}
 
 	public static int bufferGeneration() {

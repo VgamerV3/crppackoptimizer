@@ -8,9 +8,11 @@ import com.mojang.renderpearl.backend.opengl.GlDebugLabel;
 import com.mojang.renderpearl.backend.opengl.GlPipelineRecompiler;
 import com.mojang.renderpearl.backend.opengl.GlProgram;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL41C;
+import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.spongepowered.asm.mixin.Final;
@@ -212,6 +214,10 @@ public abstract class GlPipelineRecompilerMixin {
 		int p1 = 0;
 		int p2 = 0;
 		try {
+			GLCapabilities caps = GL.getCapabilities();
+			if (caps == null || !caps.OpenGL41) {
+				return false;
+			}
 			int numFormats = GL11C.glGetInteger(GL41C.GL_NUM_PROGRAM_BINARY_FORMATS);
 			if (numFormats <= 0) {
 				return false;

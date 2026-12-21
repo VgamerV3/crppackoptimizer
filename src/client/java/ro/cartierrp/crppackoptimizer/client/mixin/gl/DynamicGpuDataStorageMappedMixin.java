@@ -3,7 +3,11 @@ package ro.cartierrp.crppackoptimizer.client.mixin.gl;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.backend.opengl.GlBuffer;
+import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
+import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
 import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 import net.minecraft.client.renderer.MappableRingBuffer;
@@ -48,7 +52,9 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 		GpuDevice device = RenderSystem.tryGetDevice();
 		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
 			&& device != null
-			&& !device.getDeviceInfo().features().persistentMapping()) {
+			&& !device.getDeviceInfo().features().persistentMapping()
+			&& device.createCommandEncoder() instanceof FrontendCommandEncoder fe
+			&& fe.backend() instanceof GlCommandEncoder) {
 			this.crppackoptimizer$mirrorActive = true;
 			this.crppackoptimizer$cpuMirror = MemoryUtil.memAlloc(this.blockSize * this.capacity);
 		}
@@ -247,6 +253,11 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 			return;
 		}
 		ByteBuffer slice = MemoryUtil.memSlice(this.crppackoptimizer$cpuMirror, start, end - start);
-		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(current.slice(start, end - start), slice);
+		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		if (encoder instanceof FrontendCommandEncoder fe
+			&& fe.backend() instanceof GlCommandEncoder glEncoder
+			&& current instanceof GlBuffer) {
+			glEncoder.writeToBuffer(current.slice(start, end - start), slice);
+		}
 	}
 }

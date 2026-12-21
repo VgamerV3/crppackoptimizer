@@ -1,5 +1,7 @@
 package ro.cartierrp.crppackoptimizer.client.mixin.tick;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.text2speech.Narrator;
 import net.minecraft.client.GameNarrator;
 import net.minecraft.client.Minecraft;
@@ -11,7 +13,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
@@ -25,19 +26,24 @@ public abstract class LazyGameNarratorMixin {
 	@Shadow @Final @Mutable private Narrator narrator;
 	@Unique private boolean crppackoptimizer$deferredInit;
 
-	@Redirect(
+	@WrapOperation(
 		method = "<init>",
 		at = @At(value = "INVOKE", target = "Lcom/mojang/text2speech/Narrator;getNarrator()Lcom/mojang/text2speech/Narrator;")
 	)
-	private Narrator crppackoptimizer$lazyNarratorInit(Minecraft mc) {
+	private Narrator crppackoptimizer$lazyNarratorInit(Operation<Narrator> original) {
 		if (!FeatureFlags.clientTickOptimizationsEnabled()) {
-			return Narrator.getNarrator();
-		}
-		if (mc != null && mc.options != null && mc.options.narrator().get() != NarratorStatus.OFF) {
-			return Narrator.getNarrator();
+			return original.call();
 		}
 		this.crppackoptimizer$deferredInit = true;
 		return Narrator.EMPTY;
+	}
+
+	@Inject(method = "<init>", at = @At("TAIL"))
+	private void crppackoptimizer$enableIfConfigured(Minecraft mc, CallbackInfo ci) {
+		if (this.crppackoptimizer$deferredInit && mc != null && mc.options != null && mc.options.narrator().get() != NarratorStatus.OFF) {
+			this.crppackoptimizer$deferredInit = false;
+			this.narrator = Narrator.getNarrator();
+		}
 	}
 
 	@Inject(method = "updateNarratorStatus", at = @At("HEAD"))

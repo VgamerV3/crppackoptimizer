@@ -49,7 +49,7 @@ public abstract class GlCommandEncoderMixin {
 		long size,
 		Operation<Void> original
 	) {
-		if (!FeatureFlags.renderPearlGl4OptimizationsEnabled()) {
+		if (!FeatureFlags.renderPearlGl4OptimizationsEnabled() || !GlStateShadow.shadowingAllowed()) {
 			original.call(target, index, buffer, offset, size);
 			return;
 		}
@@ -61,7 +61,7 @@ public abstract class GlCommandEncoderMixin {
 		at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL33C;glBindSampler(II)V")
 	)
 	private void crppackoptimizer$shadowBindSampler(int unit, int sampler, Operation<Void> original) {
-		if (!FeatureFlags.renderPearlGl4OptimizationsEnabled()) {
+		if (!FeatureFlags.renderPearlGl4OptimizationsEnabled() || !GlStateShadow.shadowingAllowed()) {
 			original.call(unit, sampler);
 			return;
 		}

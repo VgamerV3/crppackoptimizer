@@ -155,7 +155,8 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 		if (mapped != 0L) {
 			MemoryUtil.memCopy(MemoryUtil.memAddress(data), mapped, data.remaining());
 			GL33C.glUnmapBuffer(target);
+			return slice;
 		}
-		return slice;
+		return this.uploadGpu(java.util.List.of(data), alignment, usage);
 	}
 }
