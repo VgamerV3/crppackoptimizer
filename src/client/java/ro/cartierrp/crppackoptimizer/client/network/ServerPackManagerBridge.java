@@ -1,4 +1,4 @@
-package ro.cartierrp.crppackoptimizer.client.mixin.network;
+package ro.cartierrp.crppackoptimizer.client.network;
 
 import ro.cartierrp.crppackoptimizer.network.MountedServerPackTracker;
 

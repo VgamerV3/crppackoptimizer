@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ro.cartierrp.crppackoptimizer.client.network.ServerPackManagerBridge;
 import ro.cartierrp.crppackoptimizer.network.MountedServerPackTracker;
 
 import java.nio.file.Path;
