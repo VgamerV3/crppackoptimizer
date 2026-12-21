@@ -2,3 +2,47 @@ accessWidener v2 official
 
 accessible	class	net/minecraft/server/packs/FilePackResources$SharedZipFileAccess
 accessible	method	net/minecraft/server/packs/FilePackResources$SharedZipFileAccess	getOrCreateZipFile	()Ljava/util/zip/ZipFile;
+
+accessible	field	net/minecraft/client/Minecraft	sdlEventHandler	Lcom/mojang/blaze3d/platform/SDLEventHandler;
+
+accessible	method	net/minecraft/client/renderer/texture/TextureAtlas	uploadAnimationFrames	()V
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlas	sprites	Ljava/util/List;
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlas	width	I
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlas	height	I
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlas	maxMipLevel	I
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlas	mipLevelCount	I
+accessible	field	net/minecraft/client/renderer/texture/TextureAtlasSprite	padding	I
+
+accessible	class	net/minecraft/client/renderer/texture/Stitcher$Holder
+accessible	field	net/minecraft/client/renderer/texture/Stitcher$Holder	entry	Lnet/minecraft/client/renderer/texture/Stitcher$Entry;
+accessible	field	net/minecraft/client/renderer/texture/Stitcher$Holder	width	I
+accessible	field	net/minecraft/client/renderer/texture/Stitcher$Holder	height	I
+
+accessible	field	net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;
+mutable	field	net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;
+accessible	field	net/minecraft/client/renderer/texture/SpriteContents	byMipLevel	[Lcom/mojang/blaze3d/platform/NativeImage;
+
+accessible	class	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder
+accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider	imageData	Lnet/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder;
+accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	identifier	Lnet/minecraft/resources/Identifier;
+accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	image	Lcom/mojang/blaze3d/platform/NativeImage;
+mutable	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	image	Lcom/mojang/blaze3d/platform/NativeImage;
+accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	gpuBuffer	Lcom/mojang/renderpearl/api/buffers/GpuBuffer;
+
+accessible	class	net/minecraft/client/resources/server/ServerPackManager$ServerPackData
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	id	Ljava/util/UUID;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	url	Ljava/net/URL;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	hash	Lcom/google/common/hash/HashCode;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	path	Ljava/nio/file/Path;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	downloadStatus	Lnet/minecraft/client/resources/server/ServerPackManager$PackDownloadStatus;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	activationStatus	Lnet/minecraft/client/resources/server/ServerPackManager$ActivationStatus;
+accessible	field	net/minecraft/client/resources/server/ServerPackManager$ServerPackData	promptAccepted	Z
+accessible	class	net/minecraft/client/resources/server/ServerPackManager$ActivationStatus
+accessible	class	net/minecraft/client/resources/server/ServerPackManager$PackDownloadStatus
+accessible	class	net/minecraft/client/resources/server/ServerPackManager$RemovalReason
+
+accessible	method	net/minecraft/client/renderer/item/CuboidItemModelWrapper	<init>	(Ljava/util/List;Lnet/minecraft/client/resources/model/geometry/QuadCollection;Lnet/minecraft/client/renderer/item/ModelRenderProperties;Lorg/joml/Matrix4fc;)V
+
+accessible	method	com/mojang/renderpearl/backend/opengl/GlProgram	<init>	(ILjava/lang/String;)V
+accessible	field	com/mojang/blaze3d/pipeline/PipelineCache	cache	Ljava/util/Map;
+accessible	field	com/mojang/blaze3d/systems/RenderSystem	currentPipelineCache	Lcom/mojang/blaze3d/pipeline/PipelineCache;

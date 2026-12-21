@@ -2,7 +2,10 @@ package ro.cartierrp.crppackoptimizer.loader;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.util.Iterator;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
@@ -12,6 +15,8 @@ import java.util.zip.ZipFile;
  * attaches it directly to FilePackResources.
  */
 public final class PackArchiveState implements AutoCloseable {
+	private static final CopyOnWriteArrayList<WeakReference<PackArchiveState>> ACTIVE_STATES = new CopyOnWriteArrayList<>();
+
 	private final Object lock = new Object();
 	private final IndexBuilder indexBuilder;
 	private volatile IndexSnapshot indexSnapshot = IndexSnapshot.uninitialized();
@@ -24,6 +29,36 @@ public final class PackArchiveState implements AutoCloseable {
 
 	PackArchiveState(IndexBuilder indexBuilder) {
 		this.indexBuilder = Objects.requireNonNull(indexBuilder, "indexBuilder");
+		ACTIVE_STATES.add(new WeakReference<>(this));
+		if (ACTIVE_STATES.size() > 64) {
+			pruneWeakStates();
+		}
+	}
+
+	/** Clears transient prefix caches across all open archives after a resource reload finishes. */
+	public static void retireAllTransientCaches() {
+		Iterator<WeakReference<PackArchiveState>> it = ACTIVE_STATES.iterator();
+		while (it.hasNext()) {
+			WeakReference<PackArchiveState> ref = it.next();
+			PackArchiveState state = ref.get();
+			if (state == null || state.isClosed()) {
+				ACTIVE_STATES.remove(ref);
+				continue;
+			}
+			PackIndex index = state.indexSnapshot.index;
+			if (index != null) {
+				index.clearTransientCaches();
+			}
+		}
+	}
+
+	private static void pruneWeakStates() {
+		for (WeakReference<PackArchiveState> ref : ACTIVE_STATES) {
+			PackArchiveState state = ref.get();
+			if (state == null || state.isClosed()) {
+				ACTIVE_STATES.remove(ref);
+			}
+		}
 	}
 
 	/**

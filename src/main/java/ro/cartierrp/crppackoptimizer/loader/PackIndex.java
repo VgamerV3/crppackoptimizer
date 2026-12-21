@@ -1,6 +1,7 @@
 package ro.cartierrp.crppackoptimizer.loader;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -18,11 +19,10 @@ import java.util.zip.ZipFile;
 /**
  * Immutable, Minecraft-independent index of one ZIP resource pack.
  *
- * <p>The index retains the ZIP central-directory order in one compact entry
- * array. A separate primitive ordinal array provides stable lexical searches
- * without retaining a second path array or one temporary sort wrapper per
- * entry. Exact lookups preserve {@link ZipFile#getEntry(String)} semantics for
- * duplicate names.</p>
+ * <p>Retains ZIP central-directory order in one compact entry array plus a
+ * sorted ordinal array for lexical prefix queries, a compact bucket table
+ * for O(1) top-directory range lookups, and a BitSet bloom filter for fast
+ * negative {@code .mcmeta} rejection.</p>
  */
 public final class PackIndex {
 	/** Maximum number of distinct lexical prefix results retained by an index. */
@@ -34,40 +34,46 @@ public final class PackIndex {
 
 	private static final int MAX_PREALLOCATED_ENTRIES = 1 << 20;
 	private static final int MIN_GROWTH = 8;
+	private static final int MCMETA_FILTER_BITS = 1 << 16; // 8 KiB
+	private static final int MCMETA_FILTER_MASK = MCMETA_FILTER_BITS - 1;
 
 	private final ZipFile zipFile;
 	private final IndexedEntry[] entriesInCentralOrder;
 	private final int[] sortedOrdinalsByPath;
 	private final Map<String, ZipEntry> exactLookup;
 	private final Set<String> duplicatePaths;
+	private final BitSet mcmetaFilter;
+	private final boolean hasAnyMcmeta;
+	private final Map<String, Long> directoryBuckets;
 	private final Object cacheLock = new Object();
 	private final Map<PrefixCacheKey, int[]> prefixCache = new HashMap<>();
 	private final Map<NamespaceCacheKey, NamespaceResult> namespaceCache = new HashMap<>();
 	private int cachedPrefixOrdinals;
 	private volatile boolean cachesEnabled = true;
+	private volatile ReloadExecutionContext registeredReuseContext;
 
 	private PackIndex(
 		ZipFile zipFile,
 		IndexedEntry[] entriesInCentralOrder,
 		int[] sortedOrdinalsByPath,
 		Map<String, ZipEntry> exactLookup,
-		Set<String> duplicatePaths
+		Set<String> duplicatePaths,
+		BitSet mcmetaFilter,
+		boolean hasAnyMcmeta,
+		Map<String, Long> directoryBuckets
 	) {
 		this.zipFile = zipFile;
 		this.entriesInCentralOrder = entriesInCentralOrder;
 		this.sortedOrdinalsByPath = sortedOrdinalsByPath;
 		this.exactLookup = exactLookup;
 		this.duplicatePaths = duplicatePaths;
+		this.mcmetaFilter = mcmetaFilter;
+		this.hasAnyMcmeta = hasAnyMcmeta;
+		this.directoryBuckets = directoryBuckets;
 	}
 
 	/**
 	 * Builds an index with one central-directory enumeration.
-	 *
-	 * <p>{@code ZipFile.size()} is only used as a bounded allocation hint. The
-	 * array still grows safely if a provider reports an unexpected size. The
-	 * exact map is populated with {@link Map#putIfAbsent(Object, Object)} while
-	 * enumerating; only names that collided are resolved again through
-	 * {@link ZipFile#getEntry(String)}.</p>
 	 */
 	public static PackIndex build(ZipFile zipFile) {
 		Objects.requireNonNull(zipFile, "zipFile");
@@ -76,6 +82,8 @@ public final class PackIndex {
 		IndexedEntry[] centralEntries = new IndexedEntry[initialEntryCapacity(estimatedEntries)];
 		Map<String, ZipEntry> exact = new HashMap<>(initialMapCapacity(estimatedEntries));
 		Set<String> duplicates = new HashSet<>();
+		BitSet mcmetaBits = null;
+		boolean anyMcmeta = false;
 		int entryCount = 0;
 
 		Enumeration<? extends ZipEntry> entries = zipFile.entries();
@@ -88,6 +96,15 @@ public final class PackIndex {
 			centralEntries[entryCount++] = new IndexedEntry(path, entry, false);
 			if (exact.putIfAbsent(path, entry) != null) {
 				duplicates.add(path);
+			}
+			if (path.endsWith(".mcmeta")) {
+				if (mcmetaBits == null) {
+					mcmetaBits = new BitSet(MCMETA_FILTER_BITS);
+				}
+				int h = path.hashCode();
+				mcmetaBits.set(h & MCMETA_FILTER_MASK);
+				mcmetaBits.set(((h >>> 16) ^ (h * 0x9e3779b9)) & MCMETA_FILTER_MASK);
+				anyMcmeta = true;
 			}
 		}
 
@@ -118,22 +135,125 @@ public final class PackIndex {
 			stableSortOrdinals(sortedOrdinals, new int[entryCount], centralEntries, 0, entryCount);
 		}
 
+		Map<String, Long> buckets = buildDirectoryBuckets(centralEntries, sortedOrdinals);
+
 		return new PackIndex(
 			zipFile,
 			centralEntries,
 			sortedOrdinals,
 			Collections.unmodifiableMap(exact),
-			Collections.unmodifiableSet(duplicates)
+			Collections.unmodifiableSet(duplicates),
+			mcmetaBits,
+			anyMcmeta,
+			buckets
 		);
+	}
+
+	/**
+	 * Builds compact (overlay, assets|data, namespace, topDir) -> packed [start, end)
+	 * ranges in one linear pass over the lexically sorted entry table.
+	 */
+	private static Map<String, Long> buildDirectoryBuckets(IndexedEntry[] entries, int[] sortedOrdinals) {
+		if (sortedOrdinals.length == 0) {
+			return Map.of();
+		}
+		HashMap<String, Long> buckets = new HashMap<>(64);
+		String currentBucket = null;
+		int bucketStart = 0;
+		for (int i = 0; i < sortedOrdinals.length; i++) {
+			String path = entries[sortedOrdinals[i]].path();
+			String bucket = extractBucketKey(path);
+			if (bucket == null) {
+				if (currentBucket != null) {
+					buckets.put(currentBucket, packRange(bucketStart, i));
+					currentBucket = null;
+				}
+				continue;
+			}
+			if (currentBucket == null) {
+				currentBucket = bucket;
+				bucketStart = i;
+			} else if (!currentBucket.equals(bucket)) {
+				buckets.put(currentBucket, packRange(bucketStart, i));
+				currentBucket = bucket;
+				bucketStart = i;
+			}
+		}
+		if (currentBucket != null) {
+			buckets.put(currentBucket, packRange(bucketStart, sortedOrdinals.length));
+		}
+		return buckets.isEmpty() ? Map.of() : Collections.unmodifiableMap(buckets);
+	}
+
+	/**
+	 * Extracts the canonical 3-segment directory key ending with '/' for root or
+	 * overlay resource paths: e.g. {@code assets/ns/topDir/} or {@code overlay/assets/ns/topDir/}.
+	 */
+	static String extractBucketKey(String path) {
+		int typeIdx = findResourceTypeIndex(path);
+		if (typeIdx < 0) {
+			return null;
+		}
+		int nsStart = path.indexOf('/', typeIdx);
+		if (nsStart < 0 || nsStart + 1 >= path.length()) {
+			return null;
+		}
+		int topDirStart = path.indexOf('/', nsStart + 1);
+		if (topDirStart < 0 || topDirStart + 1 >= path.length()) {
+			return null;
+		}
+		int topDirEnd = path.indexOf('/', topDirStart + 1);
+		if (topDirEnd < 0) {
+			return null;
+		}
+		return path.substring(0, topDirEnd + 1);
+	}
+
+	private static int findResourceTypeIndex(String path) {
+		if (path.startsWith("assets/") || path.startsWith("data/")) {
+			return 0;
+		}
+		int idx = path.indexOf("/assets/");
+		if (idx >= 0) {
+			return idx + 1;
+		}
+		idx = path.indexOf("/data/");
+		return idx >= 0 ? idx + 1 : -1;
+	}
+
+	private static long packRange(int start, int end) {
+		return (((long) start) << 32) | (end & 0xffffffffL);
 	}
 
 	public ZipFile zipFile() {
 		return zipFile;
 	}
 
+	/** Fast negative bloom check for {@code .mcmeta} paths (false-negative free). */
+	public boolean mayContainMcmeta(String fullPath) {
+		if (!hasAnyMcmeta || fullPath == null) {
+			return false;
+		}
+		int h = fullPath.hashCode();
+		return mcmetaFilter.get(h & MCMETA_FILTER_MASK)
+			&& mcmetaFilter.get(((h >>> 16) ^ (h * 0x9e3779b9)) & MCMETA_FILTER_MASK);
+	}
+
 	/** Returns the entry selected by {@link ZipFile#getEntry(String)}. */
 	public ZipEntry entryFor(String fullPath) {
+		if (fullPath != null && fullPath.endsWith(".mcmeta") && !mayContainMcmeta(fullPath)) {
+			return null;
+		}
 		return exactLookup.get(fullPath);
+	}
+
+	/** Package-private fast check to avoid re-acquiring the reuse registry lock per lookup. */
+	boolean isRegisteredForReuse(ReloadExecutionContext context) {
+		return context != null && this.registeredReuseContext == context;
+	}
+
+	void markRegisteredForReuse(ReloadExecutionContext context) {
+		this.registeredReuseContext = context;
 	}
 
 	/**
@@ -229,6 +349,11 @@ public final class PackIndex {
 		return duplicatePaths.size();
 	}
 
+	/** Number of precomputed directory buckets, for diagnostics/tests. */
+	public int bucketCount() {
+		return directoryBuckets.size();
+	}
+
 	/** Current number of retained lexical prefix results, for diagnostics/tests. */
 	public int prefixCacheSize() {
 		synchronized (cacheLock) {
@@ -256,6 +381,18 @@ public final class PackIndex {
 	}
 
 	/**
+	 * Clears transient reload query caches without disabling future reloads.
+	 * Called after a reload finishes so prefix ordinal arrays are not retained during gameplay.
+	 */
+	public void clearTransientCaches() {
+		synchronized (cacheLock) {
+			prefixCache.clear();
+			cachedPrefixOrdinals = 0;
+		}
+		registeredReuseContext = null;
+	}
+
+	/**
 	 * Clears query caches and disables future cache growth. Existing readers can
 	 * continue using the immutable central/sorted arrays; they simply compute
 	 * query results without retaining them.
@@ -267,6 +404,7 @@ public final class PackIndex {
 			namespaceCache.clear();
 			cachedPrefixOrdinals = 0;
 		}
+		registeredReuseContext = null;
 	}
 
 	private int[] prefixOrdinals(String prefix, PrefixMode mode) {
@@ -345,7 +483,38 @@ public final class PackIndex {
 	}
 
 	private PrefixRange prefixRange(String prefix) {
-		int start = lowerBound(prefix);
+		if (!directoryBuckets.isEmpty() && prefix.endsWith("/")) {
+			Long packed = directoryBuckets.get(prefix);
+			if (packed != null) {
+				long v = packed;
+				return new PrefixRange((int) (v >>> 32), (int) v);
+			}
+			// If prefix is a deeper subdirectory inside a known top-level bucket, narrow the binary search to that bucket.
+			String bucketKey = extractBucketKey(prefix);
+			if (bucketKey != null && !bucketKey.equals(prefix)) {
+				Long parentPacked = directoryBuckets.get(bucketKey);
+				if (parentPacked == null) {
+					return new PrefixRange(0, 0);
+				}
+				int bStart = (int) (parentPacked >>> 32);
+				int bEnd = (int) (long) parentPacked;
+				int start = lowerBound(prefix, bStart, bEnd);
+				int low = start;
+				int high = bEnd;
+				while (low < high) {
+					int middle = (low + high) >>> 1;
+					String path = entriesInCentralOrder[sortedOrdinalsByPath[middle]].path();
+					if (path.startsWith(prefix)) {
+						low = middle + 1;
+					} else {
+						high = middle;
+					}
+				}
+				return new PrefixRange(start, low);
+			}
+		}
+
+		int start = lowerBound(prefix, 0, sortedOrdinalsByPath.length);
 		int low = start;
 		int high = sortedOrdinalsByPath.length;
 		while (low < high) {
@@ -360,9 +529,7 @@ public final class PackIndex {
 		return new PrefixRange(start, low);
 	}
 
-	private int lowerBound(String key) {
-		int low = 0;
-		int high = sortedOrdinalsByPath.length;
+	private int lowerBound(String key, int low, int high) {
 		while (low < high) {
 			int middle = (low + high) >>> 1;
 			String path = entriesInCentralOrder[sortedOrdinalsByPath[middle]].path();

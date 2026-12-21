@@ -65,6 +65,11 @@ public final class ReloadReadCache implements AutoCloseable {
 
     public InputStream open(Object owner, String path, long knownLength, boolean eligible,
                             StreamSource source) throws IOException {
+        return open(owner, path, knownLength, true, eligible, source);
+    }
+
+    public InputStream open(Object owner, String path, long knownLength, boolean exactLength, boolean eligible,
+                            StreamSource source) throws IOException {
         Objects.requireNonNull(source);
         if (!eligible || owner == null || path == null || knownLength < 0 || knownLength > MAX_PAYLOAD) {
             return openOriginal(source);
@@ -79,9 +84,9 @@ public final class ReloadReadCache implements AutoCloseable {
                 if (entry == null) {
                     increment(Counter.FIRST_USE_BYPASSES);
                     PreparationBudget.Reservation tracking = scope.tryReserve(ENTRY_OVERHEAD + 2L * path.length());
-                    if (tracking != null) entries.put(key, new Entry(tracking, knownLength));
+                    if (tracking != null) entries.put(key, new Entry(tracking, knownLength, exactLength));
                     else recordBudgetBypass();
-                } else if (entry.length == knownLength) {
+                } else if (entry.length == knownLength && entry.exactLength == exactLength) {
                     if (entry.data != null) {
                         InputStream borrowed = entry.data.borrow();
                         if (borrowed != null) {
@@ -121,7 +126,8 @@ public final class ReloadReadCache implements AutoCloseable {
     }
 
     private InputStream load(Key key, Entry entry, StreamSource source) throws IOException {
-        PreparationBudget.Reservation allocation = scope.tryReserve(entry.length + 1 + PAYLOAD_OVERHEAD);
+        long reserveLen = entry.exactLength ? (entry.length + 1) : MAX_PAYLOAD + 1L;
+        PreparationBudget.Reservation allocation = scope.tryReserve(reserveLen + PAYLOAD_OVERHEAD);
         if (allocation == null) {
             recordBudgetBypass();
             finish(key, entry, null, null);
@@ -130,10 +136,16 @@ public final class ReloadReadCache implements AutoCloseable {
         InputStream original = null;
         try {
             original = Objects.requireNonNull(openOriginal(source), "Source returned null stream");
-            byte[] bytes = new byte[(int) entry.length + 1];
+            int initialBuf = entry.exactLength ? ((int) entry.length + 1) : Math.max(512, Math.min(MAX_PAYLOAD + 1, (int) entry.length + 1));
+            int maxRead = entry.exactLength ? ((int) entry.length + 1) : (MAX_PAYLOAD + 1);
+            byte[] bytes = new byte[initialBuf];
             int count = 0;
-            while (count < bytes.length) {
-                int read = original.read(bytes, count, bytes.length - count);
+            while (count < maxRead) {
+                if (count == bytes.length) {
+                    int nextCap = Math.min(maxRead, Math.max(bytes.length * 2, count + 1024));
+                    bytes = java.util.Arrays.copyOf(bytes, nextCap);
+                }
+                int read = original.read(bytes, count, Math.min(bytes.length, maxRead) - count);
                 if (read < 0) break;
                 if (read == 0) {
                     int single = original.read();
@@ -141,8 +153,9 @@ public final class ReloadReadCache implements AutoCloseable {
                     bytes[count++] = (byte) single;
                 } else count += read;
             }
-            if (count != entry.length) {
-                // Do not truncate a lying source or reopen it: return the consumed prefix plus tail.
+            boolean lengthMismatch = entry.exactLength ? (count != entry.length) : (count > MAX_PAYLOAD);
+            if (lengthMismatch) {
+                // Do not truncate a lying or oversized source: return consumed prefix plus tail.
                 InputStream remainder = new SequenceInputStream(new ByteArrayInputStream(bytes, 0, count), original);
                 original = null;
                 InputStream result = leased(remainder, allocation);
@@ -153,6 +166,9 @@ public final class ReloadReadCache implements AutoCloseable {
             InputStream completed = original;
             original = null;
             completed.close();
+            if (!entry.exactLength && bytes.length > count + 4096) {
+                bytes = java.util.Arrays.copyOf(bytes, count);
+            }
             Data data = new Data(bytes, count, allocation, scope);
             allocation = null;
             InputStream result = data.borrowInitial();
@@ -314,9 +330,14 @@ public final class ReloadReadCache implements AutoCloseable {
     private static final class Entry {
         final PreparationBudget.Reservation tracking;
         final long length;
+        final boolean exactLength;
         CompletableFuture<Void> flight;
         Data data;
-        Entry(PreparationBudget.Reservation tracking, long length) { this.tracking = tracking; this.length = length; }
+        Entry(PreparationBudget.Reservation tracking, long length, boolean exactLength) {
+            this.tracking = tracking;
+            this.length = length;
+            this.exactLength = exactLength;
+        }
     }
 
     private static final class Data {

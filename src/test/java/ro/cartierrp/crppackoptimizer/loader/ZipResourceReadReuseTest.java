@@ -214,15 +214,17 @@ class ZipResourceReadReuseTest {
 
 			ZipEntry deflated = zip.getEntry("assets/example/models/deflated.json");
 			assertEquals(0, deflated.getSize());
-			assertEquals(-1L, ZipResourceReadReuse.effectiveSize(deflated));
+			long deflatedHint = ZipResourceReadReuse.effectiveSize(deflated);
+			assertTrue(deflatedHint > 0 && deflatedHint <= ReloadReadCache.MAX_PAYLOAD,
+				"Hardened DEFLATED .json with zero CEN size should return csize reservation hint");
 			AtomicInteger deflatedOpens = new AtomicInteger();
-			for (int i = 0; i < 3; i++) {
+			for (int i = 0; i < 4; i++) {
 				assertEquals(new String(deflatedPayload, StandardCharsets.UTF_8), read(ZipResourceReadReuse.open(context, zip, deflated, () -> {
 					deflatedOpens.incrementAndGet();
 					return zip.getInputStream(deflated);
 				})));
 			}
-			assertEquals(3, deflatedOpens.get(), "DEFLATED entry with zero CEN size must stream directly without lying-source error");
+			assertEquals(2, deflatedOpens.get(), "DEFLATED .json entry with zero CEN size should cache cleanly using csize hint");
 		}
 	}
 

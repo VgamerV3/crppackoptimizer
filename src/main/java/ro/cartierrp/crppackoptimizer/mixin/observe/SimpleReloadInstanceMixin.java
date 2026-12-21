@@ -2,6 +2,7 @@ package ro.cartierrp.crppackoptimizer.mixin.observe;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import ro.cartierrp.crppackoptimizer.loader.FrameBudgetedApplyExecutor;
 import ro.cartierrp.crppackoptimizer.loader.ReloadExecutionContext;
 import ro.cartierrp.crppackoptimizer.loader.ReloadListenerTelemetry;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -38,7 +39,10 @@ public abstract class SimpleReloadInstanceMixin {
 		String name = ReloadListenerTelemetry.canonicalName(listener.getName());
 		long startedNs = context.features().reloadListenerTimingsEnabled() ? System.nanoTime() : 0L;
 		Executor trackedTaskExecutor = ReloadListenerTelemetry.prepareExecutor(context, name, taskExecutor);
-		Executor trackedReloadExecutor = ReloadListenerTelemetry.applyExecutor(context, name, reloadExecutor);
+		Executor budgetedReloadExecutor = context.features().reloadOptimizerEnabled()
+			? FrameBudgetedApplyExecutor.wrap(reloadExecutor)
+			: reloadExecutor;
+		Executor trackedReloadExecutor = ReloadListenerTelemetry.applyExecutor(context, name, budgetedReloadExecutor);
 		CompletableFuture<?> future = original.call(
 			stateFactory,
 			sharedState,

@@ -9,6 +9,8 @@
 		"loader.ZipIoSupplierReadReuseMixin",
 		"loader.SharedZipFileAccessAccessor",
 		"loader.SharedZipFileAccessMixin",
+		"network.ConnectionTimeoutMixin",
+		"network.HttpUtilMixin",
 		"observe.ReloadableResourceManagerMixin",
 		"observe.SimpleReloadInstanceMixin",
 		"startup.UtilExecutorMixin"

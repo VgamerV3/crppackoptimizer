@@ -89,9 +89,13 @@ public final class ReloadListenerTelemetry {
 		}
 		String canonical = canonicalName(listenerName);
 		boolean detailed = context.features().taskExecutorWrappingEnabled() || context.features().loadingStatusOverlayEnabled();
+		boolean alreadyBound = ReloadExecutionContext.isBoundForPreparation(original, context);
+		if (alreadyBound && !detailed) {
+			return original;
+		}
 		return command -> {
 			Runnable task = detailed ? prepare(context, canonical, command) : command;
-			original.execute(ReloadExecutionContext.bindPreparationRunnable(context, task));
+			original.execute(alreadyBound ? task : ReloadExecutionContext.bindPreparationRunnable(context, task));
 		};
 	}
 

@@ -28,8 +28,10 @@ public final class ZipResourceReadReuse {
 	public static void register(ReloadExecutionContext context, PackIndex index) {
 		if (context == null || !context.features().resourceReadReuseEnabled() || index == null
 			|| index.zipFile().getClass() != ZipFile.class || !index.cachesEnabled()) return;
+		if (index.isRegisteredForReuse(context)) return;
 		PreparationBudget.Scope scope = context.preparationBudget();
 		Certificates created = null;
+		boolean registered = false;
 		synchronized (REGISTRY_LOCK) {
 			if (scope.isRetired()) return;
 			Certificates registry = find(scope);
@@ -43,12 +45,16 @@ public final class ZipResourceReadReuse {
 				created = registry;
 			}
 			Certificate existing = registry.entries.get(index.zipFile());
-			if (existing != null) existing.index = index;
-			else {
+			if (existing != null) {
+				existing.index = index;
+				registered = true;
+			} else {
 				PreparationBudget.Reservation memory = scope.tryReserve(CERTIFICATE_BYTES);
 				if (memory != null) {
-					try { registry.entries.put(index.zipFile(), new Certificate(index, memory)); }
-					catch (RuntimeException | Error failure) {
+					try {
+						registry.entries.put(index.zipFile(), new Certificate(index, memory));
+						registered = true;
+					} catch (RuntimeException | Error failure) {
 						memory.close();
 						if (created != null) retire(created);
 						throw failure;
@@ -56,11 +62,14 @@ public final class ZipResourceReadReuse {
 				}
 			}
 		}
+		if (registered) {
+			index.markRegisteredForReuse(context);
+		}
 		// Never invoke retirement callbacks while holding the registry lock.
 		if (created != null) {
-			Certificates registered = created;
-			try { scope.onRetire(() -> retire(registered)); }
-			catch (RuntimeException | Error failure) { retire(registered); throw failure; }
+			Certificates registeredRoot = created;
+			try { scope.onRetire(() -> retire(registeredRoot)); }
+			catch (RuntimeException | Error failure) { retire(registeredRoot); throw failure; }
 		}
 	}
 
@@ -81,14 +90,16 @@ public final class ZipResourceReadReuse {
 		if (cache == null) return original.open();
 		// Do not let a closed archive become readable solely because its bytes were cached.
 		zipFile.size();
-		return cache.open(zipFile, entry.getName(), effectiveSize(entry), true, original);
+		boolean exactLength = !isEstimatedDeflatedSize(entry);
+		return cache.open(zipFile, entry.getName(), effectiveSize(entry), exactLength, true, original);
 	}
 
 	/**
 	 * HardenedZip zeroes CEN uncompressed {@code size} while keeping {@code method} and {@code compressedSize} true.
 	 * For STORED entries, {@code compressedSize} is the real payload length when {@code size} is 0 or unknown;
 	 * if both are positive and disagree, return {@code -1} to fall back to direct streaming.
-	 * For DEFLATED entries with {@code size == 0 && csize > 0}, the uncompressed length is unknown so return {@code -1}.
+	 * For DEFLATED {@code .json}/{@code .mcmeta} entries with {@code size == 0 && csize > 0}, returns a
+	 * {@code csize}-based reservation hint capped at {@link ReloadReadCache#MAX_PAYLOAD}.
 	 */
 	static long effectiveSize(ZipEntry entry) {
 		if (entry == null) return -1L;
@@ -101,9 +112,23 @@ public final class ZipResourceReadReuse {
 			return size == 0 && compressedSize == 0 ? 0L : -1L;
 		}
 		if (size == 0 && compressedSize > 0) {
+			String name = entry.getName();
+			if (name != null && (name.endsWith(".json") || name.endsWith(".mcmeta"))) {
+				long hint = compressedSize <= (ReloadReadCache.MAX_PAYLOAD / 4L)
+					? Math.max(compressedSize * 4L, compressedSize + 256L)
+					: ReloadReadCache.MAX_PAYLOAD;
+				return Math.min(ReloadReadCache.MAX_PAYLOAD, hint);
+			}
 			return -1L;
 		}
 		return size;
+	}
+
+	static boolean isEstimatedDeflatedSize(ZipEntry entry) {
+		if (entry == null || entry.getMethod() == ZipEntry.STORED) return false;
+		if (entry.getSize() != 0 || entry.getCompressedSize() <= 0) return false;
+		String name = entry.getName();
+		return name != null && (name.endsWith(".json") || name.endsWith(".mcmeta"));
 	}
 
 	static boolean isStoredMediaName(String name) {

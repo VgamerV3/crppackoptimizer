@@ -98,7 +98,29 @@ public final class ReloadExecutionContext {
 	public static Executor bindPreparationExecutor(ReloadExecutionContext context, Executor executor) {
 		Objects.requireNonNull(context, "context");
 		Objects.requireNonNull(executor, "executor");
-		return command -> executor.execute(bindPreparationRunnable(context, command));
+		if (executor instanceof BoundPreparationExecutor bound && bound.context == context) {
+			return executor;
+		}
+		return new BoundPreparationExecutor(context, executor);
+	}
+
+	static boolean isBoundForPreparation(Executor executor, ReloadExecutionContext context) {
+		return executor instanceof BoundPreparationExecutor bound && bound.context == context;
+	}
+
+	private static final class BoundPreparationExecutor implements Executor {
+		final ReloadExecutionContext context;
+		final Executor delegate;
+
+		BoundPreparationExecutor(ReloadExecutionContext context, Executor delegate) {
+			this.context = context;
+			this.delegate = delegate;
+		}
+
+		@Override
+		public void execute(Runnable command) {
+			delegate.execute(bindPreparationRunnable(context, command));
+		}
 	}
 
 	private static Runnable bindTask(ReloadExecutionContext context, Runnable command, boolean preparation) {

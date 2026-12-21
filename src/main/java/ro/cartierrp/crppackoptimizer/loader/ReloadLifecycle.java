@@ -18,6 +18,7 @@ public final class ReloadLifecycle {
 		LoaderTimings.onReloadComplete(context, error);
 		ReloadHooks.fireCompletion(context, error);
 		ReloadStatus.finish(context, error);
+		PackArchiveState.retireAllTransientCaches();
 	}
 
 	private ReloadLifecycle() {}
