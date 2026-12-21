@@ -9,6 +9,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.backend.opengl.DirectStateAccess;
 import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import net.minecraft.client.TextureFilteringMethod;
@@ -133,6 +134,15 @@ public abstract class GameRendererResolutionMixin {
 		this.crppackoptimizer$updateGlobalSettingsSize(winW, winH);
 	}
 
+	@Inject(method = "render", at = @At("RETURN"))
+	private void crppackoptimizer$ensureNativeTargetRestored(CallbackInfo ci) {
+		if (this.crppackoptimizer$worldScaledThisFrame && this.crppackoptimizer$savedNativeTarget != null) {
+			this.mainRenderTarget = this.crppackoptimizer$savedNativeTarget;
+			this.crppackoptimizer$savedNativeTarget = null;
+			this.crppackoptimizer$worldScaledThisFrame = false;
+		}
+	}
+
 	@Inject(method = "close", at = @At("TAIL"))
 	private void crppackoptimizer$closeScaledTarget(CallbackInfo ci) {
 		if (this.crppackoptimizer$scaledWorldTarget != null) {
@@ -166,6 +176,7 @@ public abstract class GameRendererResolutionMixin {
 			DirectStateAccess dsa = glEncoder.device.directStateAccess();
 			dsa.bindFrameBufferTextures(glEncoder.readFbo, srcTex.glId(), 0, 0, 0);
 			dsa.bindFrameBufferTextures(glEncoder.drawFbo, dstTex.glId(), 0, 0, 0);
+			GlStateManager._disableScissorTest();
 			int filter = linear ? 9729 : 9728; // GL_LINEAR : GL_NEAREST
 			dsa.blitFrameBuffers(
 				glEncoder.readFbo, glEncoder.drawFbo,

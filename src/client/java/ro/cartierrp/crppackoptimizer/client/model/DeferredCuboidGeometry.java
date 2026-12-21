@@ -11,21 +11,43 @@ import net.minecraft.client.resources.model.sprite.TextureSlots;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Header-only {@link UnbakedGeometry} that retains only the compact UTF-8 bytes
  * of a model's {@code "elements"} array until {@link #bake} is actually invoked.
  *
- * <p>For 3D item models baked lazily on demand, this avoids retaining hundreds of
- * megabytes of parsed {@link CuboidModelElement} AST objects during resource reloads.
- * Once baked, the raw byte buffer can be released when single-use.</p>
+ * <p>Reference-counts deferred item model wrappers so parent geometry shared across
+ * multiple skins or item variants is only released after the last deferred wrapper
+ * finishes baking.</p>
  */
 public final class DeferredCuboidGeometry implements UnbakedGeometry {
-	private byte[] elementsJsonUtf8;
+	private volatile byte[] elementsJsonUtf8;
 	private volatile List<CuboidModelElement> parsedElements;
+	private final AtomicInteger pendingDeferredUsers = new AtomicInteger();
 
 	public DeferredCuboidGeometry(byte[] elementsJsonUtf8) {
 		this.elementsJsonUtf8 = elementsJsonUtf8;
+	}
+
+	/** Registers a deferred item model wrapper that will eventually bake this geometry. */
+	public void retainDeferredUser() {
+		this.pendingDeferredUsers.incrementAndGet();
+	}
+
+	/**
+	 * Releases one deferred item model wrapper reference; frees the raw UTF-8
+	 * element bytes only once the final deferred user has baked.
+	 */
+	public void releaseDeferredUser() {
+		if (this.pendingDeferredUsers.decrementAndGet() <= 0) {
+			this.pendingDeferredUsers.set(0);
+			this.releaseRawBytes();
+		}
+	}
+
+	public int pendingDeferredUsers() {
+		return this.pendingDeferredUsers.get();
 	}
 
 	@Override
@@ -42,7 +64,6 @@ public final class DeferredCuboidGeometry implements UnbakedGeometry {
 				return QuadCollection.EMPTY;
 			}
 			elements = FastCuboidModelParser.parseElementsJson(new String(raw, StandardCharsets.UTF_8));
-			// Do not retain parsed AST permanently if only baked once for an item; keep lightweight reference only while raw exists.
 			if (elements.isEmpty()) {
 				return QuadCollection.EMPTY;
 			}
@@ -50,7 +71,7 @@ public final class DeferredCuboidGeometry implements UnbakedGeometry {
 		return UnbakedCuboidGeometry.bake(elements, textureSlots, baker, state, debugName);
 	}
 
-	/** Releases the raw UTF-8 element bytes after baking is complete. */
+	/** Releases the raw UTF-8 element bytes immediately. */
 	public void releaseRawBytes() {
 		this.elementsJsonUtf8 = null;
 		this.parsedElements = null;

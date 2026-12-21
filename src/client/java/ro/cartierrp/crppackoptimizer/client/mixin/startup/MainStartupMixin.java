@@ -1,7 +1,8 @@
 package ro.cartierrp.crppackoptimizer.client.mixin.startup;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.DSL;
-import net.minecraft.util.datafix.DataFixers;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.startup.StartupStatus;
 import ro.cartierrp.crppackoptimizer.startup.StartupTimings;
@@ -9,7 +10,6 @@ import net.minecraft.client.main.Main;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Set;
@@ -25,7 +25,7 @@ public abstract class MainStartupMixin {
 		StartupTimings.event("client_main_start");
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "main",
 		at = @At(
 			value = "INVOKE",
@@ -33,10 +33,13 @@ public abstract class MainStartupMixin {
 		),
 		require = 0
 	)
-	private static CompletableFuture<?> crppackoptimizer$skipEagerDfuOptimize(Set<DSL.TypeReference> references) {
+	private static CompletableFuture<?> crppackoptimizer$skipEagerDfuOptimize(
+		Set<DSL.TypeReference> references,
+		Operation<CompletableFuture<?>> original
+	) {
 		if (FeatureFlags.clientTickOptimizationsEnabled()) {
 			return CompletableFuture.completedFuture(null);
 		}
-		return DataFixers.optimize(references);
+		return original.call(references);
 	}
 }

@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ModelRenderProperties;
 import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ModelDebugName;
 import net.minecraft.client.resources.model.ResolvedModel;
 import net.minecraft.client.resources.model.cuboid.ItemModelGenerator;
 import net.minecraft.client.resources.model.cuboid.UnbakedCuboidGeometry;
@@ -63,6 +64,8 @@ public abstract class CuboidItemModelWrapperMixin {
 			}
 			TextureSlots slots = resolved.getTopTextureSlots();
 			ModelRenderProperties renderProperties = ModelRenderProperties.fromResolvedModel(baker, resolved, slots);
+			String debugLabel = resolved.debugName();
+			ModelDebugName lightweightDebugName = () -> debugLabel;
 			return new DeferredCuboidItemModel(
 				geometry,
 				slots,
@@ -72,7 +75,7 @@ public abstract class CuboidItemModelWrapperMixin {
 				baker.materials(),
 				baker.interner(),
 				baker.missingBlockModelPart(),
-				resolved
+				lightweightDebugName
 			);
 		});
 	}

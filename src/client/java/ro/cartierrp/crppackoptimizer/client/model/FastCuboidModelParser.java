@@ -28,6 +28,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Streaming Gson {@link JsonReader} parser for {@link CuboidModel} JSONs.
@@ -60,6 +61,32 @@ public final class FastCuboidModelParser {
 			// Fall back to vanilla deserializer for full compatibility on unusual shapes.
 		}
 		return CuboidModel.fromStream(new StringReader(raw));
+	}
+
+	/**
+	 * Parses standard cuboid model JSON using the streaming reader and delegates any
+	 * custom/platform model shapes (e.g. {@code fabric:type}) or syntax errors to
+	 * {@code fallback} with a fresh {@link StringReader} over the full raw JSON.
+	 */
+	public static UnbakedModel parseOrDelegate(Reader reader, Function<Reader, UnbakedModel> fallback) {
+		if (reader == null) {
+			return fallback.apply(null);
+		}
+		String raw;
+		try {
+			raw = readAll(reader);
+		} catch (IOException e) {
+			return fallback.apply(new StringReader(""));
+		}
+		try {
+			CuboidModel fast = tryParse(raw, true);
+			if (fast != null) {
+				return fast;
+			}
+		} catch (Exception ignored) {
+			// Delegate custom loaders or malformed JSON to the platform deserializer.
+		}
+		return fallback.apply(new StringReader(raw));
 	}
 
 	public static CuboidModel tryParse(String raw, boolean allowDeferredElements) throws IOException {

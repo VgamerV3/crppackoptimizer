@@ -10,13 +10,11 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ro.cartierrp.crppackoptimizer.client.render.ItemDisplayRenderCache;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
-
-import java.util.WeakHashMap;
 
 /**
  * Caches resolved ItemStackRenderState per static ItemDisplay entity to avoid
@@ -25,15 +23,6 @@ import java.util.WeakHashMap;
 @Mixin(DisplayRenderer.ItemDisplayRenderer.class)
 public abstract class ItemDisplayCacheMixin {
 	@Shadow @Final private ItemModelResolver itemModelResolver;
-
-	@Unique
-	private static final int CRPPACKOPTIMIZER$MAX_CACHE_ENTRIES = 2048;
-
-	@Unique
-	private static final WeakHashMap<Display.ItemDisplay, CachedItemEntry> CRPPACKOPTIMIZER$CACHE = new WeakHashMap<>();
-
-	@Unique
-	private record CachedItemEntry(int stackHash, ItemDisplayContext context, ItemStackRenderState state) {}
 
 	@Inject(
 		method = "extractRenderState(Lnet/minecraft/world/entity/Display$ItemDisplay;Lnet/minecraft/client/renderer/entity/state/ItemDisplayEntityRenderState;F)V",
@@ -59,19 +48,16 @@ public abstract class ItemDisplayCacheMixin {
 		ItemStack stack = itemState.itemStack();
 		ItemDisplayContext context = itemState.itemTransform();
 		int hash = ItemStack.hashItemAndComponents(stack);
-		CachedItemEntry cached = CRPPACKOPTIMIZER$CACHE.get(entity);
-		if (cached != null && cached.stackHash == hash && cached.context == context && !cached.state.isAnimated()) {
-			renderState.item = cached.state;
+		ItemDisplayRenderCache.Entry cached = ItemDisplayRenderCache.get(entity);
+		if (cached != null && cached.stackHash() == hash && cached.context() == context && !cached.state().isAnimated()) {
+			renderState.item = cached.state();
 			ci.cancel();
 			return;
 		}
 		ItemStackRenderState fresh = new ItemStackRenderState();
 		this.itemModelResolver.updateForNonLiving(fresh, stack, context, entity);
 		if (!fresh.isAnimated()) {
-			if (CRPPACKOPTIMIZER$CACHE.size() >= CRPPACKOPTIMIZER$MAX_CACHE_ENTRIES) {
-				CRPPACKOPTIMIZER$CACHE.clear();
-			}
-			CRPPACKOPTIMIZER$CACHE.put(entity, new CachedItemEntry(hash, context, fresh));
+			ItemDisplayRenderCache.put(entity, hash, context, fresh);
 		}
 		renderState.item = fresh;
 		ci.cancel();

@@ -30,6 +30,7 @@ import ro.cartierrp.crppackoptimizer.client.atlas.SpriteEvictionBridge;
 import ro.cartierrp.crppackoptimizer.client.model.FastCuboidModelParser;
 import ro.cartierrp.crppackoptimizer.client.model.ItemModelBakeDeduplicator;
 import ro.cartierrp.crppackoptimizer.client.model.ModelSourceDiagnostics;
+import ro.cartierrp.crppackoptimizer.client.render.ItemDisplayRenderCache;
 import ro.cartierrp.crppackoptimizer.concurrent.CoalescingExecutor;
 import ro.cartierrp.crppackoptimizer.concurrent.ModelSchedulingPlan;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
@@ -63,6 +64,7 @@ public abstract class ModelManagerMixin {
 			return;
 		}
 		ItemModelBakeDeduplicator.clear();
+		ItemDisplayRenderCache.clear();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc != null && mc.gui != null && mc.gui.overlay() != null) {
 			this.bakedItemStackModels = Map.of();
@@ -101,6 +103,7 @@ public abstract class ModelManagerMixin {
 	@Inject(method = "apply", at = @At("TAIL"))
 	private void crppackoptimizer$evictSpriteImagesPostApply(CallbackInfo ci) {
 		ItemModelBakeDeduplicator.clear();
+		ItemDisplayRenderCache.clear();
 		if (!FeatureFlags.reloadOptimizerEnabled()) {
 			return;
 		}
@@ -164,7 +167,7 @@ public abstract class ModelManagerMixin {
 		"Lnet/minecraft/client/resources/model/cuboid/CuboidModel;fromStream(Ljava/io/Reader;)Lnet/minecraft/client/resources/model/cuboid/CuboidModel;"))
 	private static CuboidModel crppackoptimizer$observeOriginalModelParse(Reader reader, Operation<CuboidModel> original) {
 		return ModelSourceDiagnostics.parse(reader, wrapped -> {
-			if (FeatureFlags.reloadOptimizerEnabled()) {
+			if (FeatureFlags.reloadOptimizerEnabled() && !PackForgeCompat.mustPreservePlatformModelLoading()) {
 				return FastCuboidModelParser.parseOrFallback(wrapped);
 			}
 			return original.call(wrapped);

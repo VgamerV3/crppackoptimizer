@@ -1,5 +1,8 @@
 package ro.cartierrp.crppackoptimizer.client.mixin.gl;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.backend.opengl.GlBuffer;
@@ -7,7 +10,6 @@ import com.mojang.renderpearl.backend.opengl.GlDevice;
 import com.mojang.renderpearl.backend.opengl.GlCommandEncoder;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTransientMemory;
-import com.mojang.renderpearl.backend.util.TransientBlockAllocator;
 import net.minecraft.util.Mth;
 import org.lwjgl.opengl.GL33C;
 import org.lwjgl.system.MemoryUtil;
@@ -18,7 +20,6 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ro.cartierrp.crppackoptimizer.client.gl.GlStateShadow;
 import ro.cartierrp.crppackoptimizer.client.gl.GlTransientFastUpload;
@@ -26,6 +27,7 @@ import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
 import java.nio.ByteBuffer;
 import java.util.IdentityHashMap;
+import java.util.List;
 
 /**
  * Mixin 2 for GlTransientMemory$Fallback:
@@ -66,29 +68,33 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 		return originalUsage | GpuBuffer.USAGE_MAP_WRITE | GpuBuffer.USAGE_HINT_CLIENT_STORAGE;
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "allocateGlBlock",
 		at = @At(value = "INVOKE", target = "Lorg/lwjgl/system/MemoryUtil;nmemAlloc(J)J"),
 		require = 0
 	)
-	private long crppackoptimizer$deferHostAlloc(long size) {
-		return FeatureFlags.renderPearlGl4OptimizationsEnabled() ? 0L : MemoryUtil.nmemAlloc(size);
+	private long crppackoptimizer$deferHostAlloc(long size, Operation<Long> original) {
+		return FeatureFlags.renderPearlGl4OptimizationsEnabled() ? 0L : original.call(size);
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "freeGlBlock",
 		at = @At(value = "INVOKE", target = "Lorg/lwjgl/system/MemoryUtil;nmemFree(J)V"),
 		require = 0
 	)
-	private void crppackoptimizer$freeLazyHostBlock(long ptr, GlTransientMemory.Fallback.GlAllocation allocation) {
+	private void crppackoptimizer$freeLazyHostBlock(
+		long ptr,
+		Operation<Void> original,
+		@Local(argsOnly = true) GlTransientMemory.Fallback.GlAllocation allocation
+	) {
 		Long lazy = this.crppackoptimizer$lazyHostPtrs.remove(allocation);
 		long toFree = lazy != null ? lazy : ptr;
 		if (toFree != 0L) {
-			MemoryUtil.nmemFree(toFree);
+			original.call(toFree);
 		}
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "allocateStaging",
 		at = @At(
 			value = "FIELD",
@@ -96,11 +102,14 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 		),
 		require = 0
 	)
-	private long crppackoptimizer$getOrAllocHostBuffer(GlTransientMemory.Fallback.GlAllocation allocation) {
-		return this.crppackoptimizer$resolveHostPtr(allocation);
+	private long crppackoptimizer$getOrAllocHostBuffer(
+		GlTransientMemory.Fallback.GlAllocation allocation,
+		Operation<Long> original
+	) {
+		return this.crppackoptimizer$resolveHostPtr(allocation, original.call(allocation));
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "lambda$allocateStaging$0",
 		at = @At(
 			value = "FIELD",
@@ -108,11 +117,14 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 		),
 		require = 0
 	)
-	private long crppackoptimizer$getOrAllocHostBufferOnFlush(GlTransientMemory.Fallback.GlAllocation allocation) {
-		return this.crppackoptimizer$resolveHostPtr(allocation);
+	private long crppackoptimizer$getOrAllocHostBufferOnFlush(
+		GlTransientMemory.Fallback.GlAllocation allocation,
+		Operation<Long> original
+	) {
+		return this.crppackoptimizer$resolveHostPtr(allocation, original.call(allocation));
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = {"uploadGpu", "multiUploadGpu"},
 		at = @At(
 			value = "INVOKE",
@@ -120,10 +132,10 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 		),
 		require = 0
 	)
-	private int crppackoptimizer$bindCopyWriteBuffer(int usage) {
+	private int crppackoptimizer$bindCopyWriteBuffer(int usage, Operation<Integer> original) {
 		return FeatureFlags.renderPearlGl4OptimizationsEnabled()
 			? GlStateShadow.GL_COPY_WRITE_BUFFER
-			: com.mojang.renderpearl.backend.opengl.GlUtil.selectBufferBindTarget(usage);
+			: original.call(usage);
 	}
 
 	@ModifyConstant(method = {"uploadGpu", "multiUploadGpu"}, constant = @Constant(intValue = 38), require = 0)
@@ -132,9 +144,9 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 	}
 
 	@Unique
-	private long crppackoptimizer$resolveHostPtr(GlTransientMemory.Fallback.GlAllocation allocation) {
-		if (allocation.hostBuffer != 0L) {
-			return allocation.hostBuffer;
+	private long crppackoptimizer$resolveHostPtr(GlTransientMemory.Fallback.GlAllocation allocation, long existingFieldPtr) {
+		if (existingFieldPtr != 0L) {
+			return existingFieldPtr;
 		}
 		Long existing = this.crppackoptimizer$lazyHostPtrs.get(allocation);
 		if (existing != null) {
@@ -147,6 +159,9 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 
 	@Override
 	public GpuBufferSlice crppackoptimizer$uploadSingleGpu(ByteBuffer data, long alignment, int usage) {
+		if (data == null || !data.isDirect() || !data.hasRemaining()) {
+			return this.uploadGpu(data == null ? List.of() : List.of(data), alignment, usage);
+		}
 		long len = Mth.roundToward(data.remaining(), alignment);
 		GpuBufferSlice slice = this.allocateGpu(len, alignment, usage);
 		int target = GlStateShadow.GL_COPY_WRITE_BUFFER;
@@ -157,6 +172,6 @@ public abstract class GlTransientFallbackMixin extends GlTransientMemory impleme
 			GL33C.glUnmapBuffer(target);
 			return slice;
 		}
-		return this.uploadGpu(java.util.List.of(data), alignment, usage);
+		return this.uploadGpu(List.of(data), alignment, usage);
 	}
 }

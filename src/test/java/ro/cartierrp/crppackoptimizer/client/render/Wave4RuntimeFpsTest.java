@@ -205,6 +205,21 @@ class Wave4RuntimeFpsTest {
 	}
 
 	@Test
+	void blockEntityFrustumDecisionTreatsInsideAndIntersectAsVisibleAndPlanesAsOutside() {
+		assertFalse(BlockEntityCullingDecision.isOutsideFrustum(BlockEntityCullingDecision.INSIDE));
+		assertFalse(BlockEntityCullingDecision.isOutsideFrustum(BlockEntityCullingDecision.INTERSECT));
+		for (int plane = 0; plane < 6; plane++) {
+			assertTrue(BlockEntityCullingDecision.isOutsideFrustum(plane), "Plane " + plane + " must cull");
+		}
+	}
+
+	@Test
+	void itemDisplayRenderCacheClearsCleanlyOnReload() {
+		ItemDisplayRenderCache.clear();
+		assertEquals(0, ItemDisplayRenderCache.size());
+	}
+
+	@Test
 	void wave4ConfigDefaultsAreSafeAndCopiedCleanly() {
 		PackForgeConfig.Cfg defaults = new PackForgeConfig.Cfg();
 		assertEquals("1.0", defaults.worldResolutionScale);

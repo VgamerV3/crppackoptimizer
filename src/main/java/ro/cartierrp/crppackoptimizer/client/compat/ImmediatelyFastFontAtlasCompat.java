@@ -36,8 +36,8 @@ public final class ImmediatelyFastFontAtlasCompat {
 		changed |= setStaticConfigBoolean("runtimeConfig", "font_atlas_resizing", false);
 		if (changed) {
 			disabledThisSession = true;
-			PackForge.LOGGER.info("CRPPackOptimizer compat: disabled ImmediatelyFast font atlas resizing for this session after removing resource pack(s) {} to avoid render-thread re-enable stall",
-				removedPacks);
+			PackForge.LOGGER.info("CRPPackOptimizer compat: disabled ImmediatelyFast font atlas resizing for this session after removing {} resource pack(s) to avoid render-thread re-enable stall",
+				removedPacks.size());
 		}
 	}
 

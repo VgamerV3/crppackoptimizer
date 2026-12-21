@@ -22,6 +22,7 @@ accessible	field	net/minecraft/client/renderer/texture/SpriteContents	originalIm
 mutable	field	net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;
 accessible	field	net/minecraft/client/renderer/texture/SpriteContents	byMipLevel	[Lcom/mojang/blaze3d/platform/NativeImage;
 
+accessible	class	net/minecraft/client/gui/font/providers/BitmapProvider$Glyph
 accessible	class	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder
 accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider	imageData	Lnet/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder;
 accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	identifier	Lnet/minecraft/resources/Identifier;

@@ -1,12 +1,14 @@
 package ro.cartierrp.crppackoptimizer.mixin.startup;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.startup.StartupExecutorTuner;
 import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinWorkerThread;
@@ -17,29 +19,36 @@ import java.util.concurrent.TimeUnit;
 
 @Mixin(Util.class)
 public abstract class UtilExecutorMixin {
-	@Redirect(
+	@WrapOperation(
 		method = "makeExecutor",
 		at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/util/Util;maxAllowedExecutorThreads()I"
 		)
 	)
-	private static int crppackoptimizer$tuneMaxThreads(String name) {
-		return StartupExecutorTuner.tuneMaxThreads(name, Util.maxAllowedExecutorThreads());
+	private static int crppackoptimizer$tuneMaxThreads(
+		Operation<Integer> original,
+		@Local(argsOnly = true) String name
+	) {
+		return StartupExecutorTuner.tuneMaxThreads(name, original.call());
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "lambda$makeExecutor$0",
 		at = @At(
 			value = "INVOKE",
 			target = "Ljava/util/concurrent/ForkJoinWorkerThread;setName(Ljava/lang/String;)V"
 		)
 	)
-	private static void crppackoptimizer$tuneThreadPriority(ForkJoinWorkerThread thread, String name) {
+	private static void crppackoptimizer$tuneThreadPriority(
+		ForkJoinWorkerThread thread,
+		String name,
+		Operation<Void> original
+	) {
 		StartupExecutorTuner.applyThreadSettings(thread, name);
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "makeIoExecutor",
 		at = @At(
 			value = "INVOKE",
@@ -47,10 +56,14 @@ public abstract class UtilExecutorMixin {
 		),
 		require = 0
 	)
-	private static ExecutorService crppackoptimizer$boundIoExecutor(ThreadFactory factory, String namePrefix, boolean daemon) {
+	private static ExecutorService crppackoptimizer$boundIoExecutor(
+		ThreadFactory factory,
+		Operation<ExecutorService> original,
+		@Local(argsOnly = true) String namePrefix
+	) {
 		int cores = Runtime.getRuntime().availableProcessors();
 		if (cores > 4 || !FeatureFlags.clientTickOptimizationsEnabled()) {
-			return java.util.concurrent.Executors.newCachedThreadPool(factory);
+			return original.call(factory);
 		}
 		int maxThreads = crppackoptimizer$ioPoolBound(namePrefix, cores);
 		ThreadPoolExecutor executor = new ThreadPoolExecutor(

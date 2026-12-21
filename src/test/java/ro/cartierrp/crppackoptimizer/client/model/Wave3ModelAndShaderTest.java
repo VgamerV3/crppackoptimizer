@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,8 +89,56 @@ class Wave3ModelAndShaderTest {
 		assertInstanceOf(DeferredCuboidGeometry.class, deferredModel.geometry());
 		DeferredCuboidGeometry deferred = (DeferredCuboidGeometry) deferredModel.geometry();
 		assertTrue(deferred.rawByteLength() > 1000);
-		deferred.releaseRawBytes();
+		// Shared parent geometry across two deferred child wrappers must stay alive until the last user bakes.
+		deferred.retainDeferredUser();
+		deferred.retainDeferredUser();
+		assertEquals(2, deferred.pendingDeferredUsers());
+		deferred.releaseDeferredUser();
+		assertEquals(1, deferred.pendingDeferredUsers());
+		assertTrue(deferred.rawByteLength() > 1000, "Shared parent geometry must not be freed while another child still needs it");
+		deferred.releaseDeferredUser();
+		assertEquals(0, deferred.pendingDeferredUsers());
 		assertEquals(0, deferred.rawByteLength());
+	}
+
+	@Test
+	void fastCuboidModelParserDelegatesCustomFabricModelsWithIntactReader() throws Exception {
+		String customFabricJson = "{\"fabric:type\":\"example:custom\",\"parent\":\"minecraft:block/cube_all\"}";
+		StringBuilder receivedByFallback = new StringBuilder();
+		UnbakedModel sentinel = new CuboidModel(null, null, null, null, null, null);
+
+		UnbakedModel delegated = FastCuboidModelParser.parseOrDelegate(
+			new StringReader(customFabricJson),
+			reader -> {
+				try {
+					char[] buf = new char[256];
+					int n;
+					while ((n = reader.read(buf)) >= 0) {
+						receivedByFallback.append(buf, 0, n);
+					}
+				} catch (IOException e) {
+					throw new RuntimeException(e);
+				}
+				return sentinel;
+			}
+		);
+		assertSame(sentinel, delegated);
+		assertEquals(customFabricJson, receivedByFallback.toString(),
+			"Fallback deserializer must receive the complete unread JSON string");
+
+		// Standard cuboid model parses directly without calling fallback.
+		String standardJson = "{\"parent\":\"minecraft:block/button\",\"textures\":{\"texture\":\"minecraft:block/acacia_planks\"}}";
+		AtomicInteger fallbackCalls = new AtomicInteger();
+		UnbakedModel fast = FastCuboidModelParser.parseOrDelegate(
+			new StringReader(standardJson),
+			reader -> {
+				fallbackCalls.incrementAndGet();
+				return sentinel;
+			}
+		);
+		assertInstanceOf(CuboidModel.class, fast);
+		assertEquals(0, fallbackCalls.get());
+		assertEquals(Identifier.parse("minecraft:block/button"), ((CuboidModel) fast).parent());
 	}
 
 	@Test
@@ -174,10 +225,30 @@ class Wave3ModelAndShaderTest {
 		byte[] fakeSpv = new byte[]{0x03, 0x02, 0x23, 0x07, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 		ShaderDiskCache.saveSpv(spvKey, fakeSpv);
 		assertArrayEquals(fakeSpv, ShaderDiskCache.loadSpv(spvKey));
+		// Tier 1 SPIR-V on disk must be encrypted and must not start with raw SPIR-V magic.
+		Path spvPath = ShaderDiskCache.cacheRoot().resolve("spv").resolve(spvKey + ".spv");
+		byte[] spvOnDisk = Files.readAllBytes(spvPath);
+		assertFalse(spvOnDisk[0] == 0x03 && spvOnDisk[1] == 0x02 && spvOnDisk[2] == 0x23 && spvOnDisk[3] == 0x07);
+		// Legacy unencrypted or tampered Tier 1 SPIR-V must be rejected and deleted.
+		spvOnDisk[spvOnDisk.length - 1] ^= 0x33;
+		Files.write(spvPath, spvOnDisk);
+		assertNull(ShaderDiskCache.loadSpv(spvKey));
+		assertFalse(Files.exists(spvPath));
 
 		String glslKey = ShaderDiskCache.sha256Hex("glsl", spvKey);
-		ShaderDiskCache.saveDecompiledGlsl(glslKey, "#version 330 core\nvoid main(){}\n");
-		assertEquals("#version 330 core\nvoid main(){}\n", ShaderDiskCache.loadDecompiledGlsl(glslKey));
+		String secretGlsl = "#version 330 core\n// CRP_CUSTOM_SHADER_MARKER\nvoid main(){}\n";
+		ShaderDiskCache.saveDecompiledGlsl(glslKey, secretGlsl);
+		assertEquals(secretGlsl, ShaderDiskCache.loadDecompiledGlsl(glslKey));
+		// Tier 1 decompiled GLSL on disk must be encrypted (no plaintext shader source).
+		Path glslPath = ShaderDiskCache.cacheRoot().resolve("glsl").resolve(glslKey + ".bin");
+		byte[] glslOnDisk = Files.readAllBytes(glslPath);
+		assertFalse(new String(glslOnDisk, StandardCharsets.ISO_8859_1).contains("CRP_CUSTOM_SHADER_MARKER"));
+		assertFalse(new String(glslOnDisk, StandardCharsets.ISO_8859_1).contains("#version"));
+		// Tampering with Tier 1 GLSL must fail AES-GCM auth and delete the file.
+		glslOnDisk[glslOnDisk.length - 1] ^= 0x22;
+		Files.write(glslPath, glslOnDisk);
+		assertNull(ShaderDiskCache.loadDecompiledGlsl(glslKey));
+		assertFalse(Files.exists(glslPath));
 
 		String progKey = ShaderDiskCache.sha256Hex("prog", "driver", glslKey);
 		byte[] fakeBinary = "GPU-BINARY-BLOB-0123456789".getBytes(StandardCharsets.UTF_8);

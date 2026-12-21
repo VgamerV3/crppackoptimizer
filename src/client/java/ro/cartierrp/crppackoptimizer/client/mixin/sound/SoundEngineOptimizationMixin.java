@@ -86,6 +86,19 @@ public abstract class SoundEngineOptimizationMixin {
 		}
 	}
 
+	@Inject(method = {"loadLibrary", "destroy"}, at = @At("TAIL"))
+	private void crppackoptimizer$resetCachedCameraTransform(CallbackInfo ci) {
+		this.crppackoptimizer$lastCamX = Double.NaN;
+		this.crppackoptimizer$lastCamY = Double.NaN;
+		this.crppackoptimizer$lastCamZ = Double.NaN;
+		this.crppackoptimizer$lastFwdX = Float.NaN;
+		this.crppackoptimizer$lastFwdY = Float.NaN;
+		this.crppackoptimizer$lastFwdZ = Float.NaN;
+		this.crppackoptimizer$lastUpX = Float.NaN;
+		this.crppackoptimizer$lastUpY = Float.NaN;
+		this.crppackoptimizer$lastUpZ = Float.NaN;
+	}
+
 	@Inject(method = "updateSource", at = @At("HEAD"), cancellable = true)
 	private void crppackoptimizer$dedupCameraTransform(Camera camera, CallbackInfo ci) {
 		if (!FeatureFlags.clientTickOptimizationsEnabled() || camera == null || !camera.isInitialized()) {

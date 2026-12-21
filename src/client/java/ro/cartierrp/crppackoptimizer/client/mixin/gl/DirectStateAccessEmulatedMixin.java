@@ -3,10 +3,8 @@ package ro.cartierrp.crppackoptimizer.client.mixin.gl;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.renderpearl.backend.opengl.DirectStateAccess;
-import com.mojang.renderpearl.backend.opengl.GlUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import ro.cartierrp.crppackoptimizer.client.gl.GlStateShadow;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
@@ -18,7 +16,7 @@ import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
  */
 @Mixin(DirectStateAccess.Emulated.class)
 public abstract class DirectStateAccessEmulatedMixin {
-	@Redirect(
+	@WrapOperation(
 		method = {
 			"bufferData(IJI)V",
 			"bufferData(ILjava/nio/ByteBuffer;I)V",
@@ -34,10 +32,10 @@ public abstract class DirectStateAccessEmulatedMixin {
 			target = "Lcom/mojang/renderpearl/backend/opengl/GlUtil;selectBufferBindTarget(I)I"
 		)
 	)
-	private int crppackoptimizer$useCopyWriteBuffer(int usage) {
+	private int crppackoptimizer$useCopyWriteBuffer(int usage, Operation<Integer> original) {
 		return FeatureFlags.renderPearlGl4OptimizationsEnabled()
 			? GlStateShadow.GL_COPY_WRITE_BUFFER
-			: GlUtil.selectBufferBindTarget(usage);
+			: original.call(usage);
 	}
 
 	@WrapOperation(

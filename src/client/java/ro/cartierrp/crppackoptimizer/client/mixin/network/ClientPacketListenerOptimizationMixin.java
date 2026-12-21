@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ro.cartierrp.crppackoptimizer.client.render.GuiCacheFbo;
+import ro.cartierrp.crppackoptimizer.client.render.ItemDisplayRenderCache;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
 import ro.cartierrp.crppackoptimizer.network.CrpPerfHintPayload;
@@ -100,5 +101,6 @@ public abstract class ClientPacketListenerOptimizationMixin extends ClientCommon
 	private void crppackoptimizer$resetHandshakeOnClose(CallbackInfo ci) {
 		CrpHandshakeState.onDisconnect();
 		GuiCacheFbo.invalidate();
+		ItemDisplayRenderCache.clear();
 	}
 }

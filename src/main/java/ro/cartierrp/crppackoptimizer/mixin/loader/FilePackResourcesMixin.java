@@ -105,8 +105,7 @@ public abstract class FilePackResourcesMixin {
 				expectedZip,
 				archive.crppackoptimizer$archiveFile().toString(),
 				failure -> PackForge.LOGGER.warn(
-					"PackIndex build failed for {}; using vanilla until reopen",
-					failure.archiveName(),
+					"PackIndex build failed for a resource pack archive; using vanilla until reopen",
 					failure.cause()
 				)
 			);
@@ -144,8 +143,7 @@ public abstract class FilePackResourcesMixin {
 			entry.getName(),
 			vanilla::get,
 			failure -> PackForge.LOGGER.warn(
-				"CRPPackOptimizer ZIP read pool failed for {}; using vanilla reads until reopen",
-				failure.archiveFile(),
+				"CRPPackOptimizer ZIP read pool failed for a resource pack archive; using vanilla reads until reopen",
 				failure.cause()
 			)
 		);

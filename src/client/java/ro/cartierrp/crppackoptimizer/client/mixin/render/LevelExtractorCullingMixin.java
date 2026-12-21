@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ro.cartierrp.crppackoptimizer.client.render.BlockEntityCullingDecision;
 import ro.cartierrp.crppackoptimizer.client.render.CrpEntitySafety;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
@@ -100,7 +101,7 @@ public abstract class LevelExtractorCullingMixin {
 					pos.getX() - 0.5, pos.getY() - 0.5, pos.getZ() - 0.5,
 					pos.getX() + 1.5, pos.getY() + 1.5, pos.getZ() + 1.5
 				);
-				if (inside == -1) {
+				if (BlockEntityCullingDecision.isOutsideFrustum(inside)) {
 					BlockEntityRenderer<?, ?> renderer = dispatcher.getRenderer(blockEntity);
 					if (renderer == null || !renderer.shouldRenderOffScreen()) {
 						return null;

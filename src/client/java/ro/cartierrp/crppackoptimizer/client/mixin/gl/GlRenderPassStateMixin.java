@@ -46,6 +46,7 @@ public abstract class GlRenderPassStateMixin {
 	@Inject(method = "setUniform", at = @At("HEAD"), cancellable = true)
 	private void crppackoptimizer$skipIdenticalUniform(int slot, Object value, CallbackInfo ci) {
 		if (FeatureFlags.renderPearlGl4OptimizationsEnabled()
+			&& value != null
 			&& slot >= 0
 			&& slot < this.uniforms.size()
 			&& Objects.equals(this.uniforms.get(slot), value)) {

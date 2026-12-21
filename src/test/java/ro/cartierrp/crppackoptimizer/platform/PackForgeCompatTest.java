@@ -21,4 +21,10 @@ class PackForgeCompatTest {
 		assertFalse(PackForgeCompat.mustPreservePlatformModelLoading("forge", modId -> true));
 		assertFalse(PackForgeCompat.mustPreservePlatformModelLoading("neoforge", modId -> true));
 	}
+
+	@Test
+	void detectsMoreCullingToProtectSpriteOriginalImages() {
+		assertTrue(PackForgeCompat.isMoreCullingPresent(Set.of("moreculling")::contains));
+		assertFalse(PackForgeCompat.isMoreCullingPresent(Set.of("sodium", "lithium")::contains));
+	}
 }

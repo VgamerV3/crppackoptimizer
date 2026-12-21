@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasBandCompositor;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasDiagnostics;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasReuseCache;
+import ro.cartierrp.crppackoptimizer.client.gl.GlStateShadow;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
 import java.nio.ByteBuffer;
@@ -120,6 +121,7 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 		ByteBuffer bandBuffer = MemoryUtil.memAlloc((int) allocBytes);
 		long bandAddr = MemoryUtil.memAddress(bandBuffer);
 		try {
+			GlStateManager._glBindBuffer(GlStateShadow.GL_PIXEL_UNPACK_BUFFER, 0);
 			GlStateManager._bindTexture(glTexture.glId());
 			GlStateManager._pixelStore(GL11C.GL_UNPACK_ALIGNMENT, 4);
 			GlStateManager._pixelStore(GL11C.GL_UNPACK_ROW_LENGTH, 0);

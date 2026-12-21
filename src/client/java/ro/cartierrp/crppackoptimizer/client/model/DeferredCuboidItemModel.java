@@ -46,6 +46,9 @@ public final class DeferredCuboidItemModel implements ItemModel {
 		BlockStateModelPart missingPart,
 		ModelDebugName debugName
 	) {
+		if (geometry instanceof DeferredCuboidGeometry deferred) {
+			deferred.retainDeferredUser();
+		}
 		this.recipe = new BakeRecipe(
 			geometry,
 			textureSlots,
@@ -88,7 +91,7 @@ public final class DeferredCuboidItemModel implements ItemModel {
 		ModelBaker lightweightBaker = new LightweightMaterialBaker(r.materials, r.interner, r.missingPart);
 		QuadCollection quads = r.geometry.bake(r.textureSlots, lightweightBaker, BlockModelRotation.IDENTITY, r.debugName);
 		if (r.geometry instanceof DeferredCuboidGeometry deferred) {
-			deferred.releaseRawBytes();
+			deferred.releaseDeferredUser();
 		}
 		ItemModel created = new CuboidItemModelWrapper(r.tints, quads, r.properties, r.transformation);
 		this.baked = created;

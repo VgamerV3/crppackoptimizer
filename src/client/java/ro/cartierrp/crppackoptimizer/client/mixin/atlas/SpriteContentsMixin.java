@@ -22,6 +22,7 @@ import ro.cartierrp.crppackoptimizer.client.atlas.MipSpriteAccess;
 import ro.cartierrp.crppackoptimizer.client.atlas.SpriteEvictionBridge;
 import ro.cartierrp.crppackoptimizer.client.atlas.SpriteMetadataCache;
 import ro.cartierrp.crppackoptimizer.client.atlas.SpriteTranslucencyMask;
+import ro.cartierrp.crppackoptimizer.platform.PackForgeCompat;
 
 import java.util.List;
 import java.util.Optional;
@@ -59,6 +60,24 @@ public abstract class SpriteContentsMixin implements MipSpriteAccess, SpriteEvic
 		}
 		NativeImage orig = this.originalImage;
 		NativeImage[] mips = this.byMipLevel;
+
+		// MoreCulling reads SpriteContents.originalImage both during CacheUtils.resetAllCache()
+		// and lazily at runtime for quad translucency and item-frame culling. Retain originalImage
+		// while still reclaiming downsampled mip levels (byMipLevel[1..N]).
+		if (PackForgeCompat.isMoreCullingPresent()) {
+			long freedMips = 0L;
+			if (mips != null && mips.length > 1) {
+				for (int i = 1; i < mips.length; i++) {
+					NativeImage mip = mips[i];
+					if (mip != null && mip != orig && !mip.isClosed()) {
+						freedMips += (long) mip.getWidth() * (long) mip.getHeight() * 4L;
+						mip.close();
+					}
+				}
+				this.byMipLevel = orig != null ? new NativeImage[] { orig } : new NativeImage[0];
+			}
+			return freedMips;
+		}
 
 		// Build compact translucency bitset ONLY for sprites that contain translucent pixels
 		// (e.g. TRANSPARENT_AND_TRANSLUCENT vehicle glass) so lazy baking classifies quads accurately.

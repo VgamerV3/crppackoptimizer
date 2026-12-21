@@ -18,6 +18,8 @@ import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ro.cartierrp.crppackoptimizer.client.shader.OitPipelines;
 import ro.cartierrp.crppackoptimizer.client.shader.PipelineCompilePacer;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
@@ -81,6 +83,13 @@ public abstract class ShaderManagerMixin {
 			oldCache.cache.values().removeIf(CRPPACKOPTIMIZER$CARRIED_OVER::remove);
 		}
 		original.call(oldCache);
+	}
+
+	@Inject(method = "apply", at = @At("TAIL"), require = 0)
+	private void crppackoptimizer$clearCarriedOverAfterApply(CallbackInfo ci) {
+		if (!CRPPACKOPTIMIZER$CARRIED_OVER.isEmpty()) {
+			CRPPACKOPTIMIZER$CARRIED_OVER.clear();
+		}
 	}
 
 	@WrapMethod(method = "compilePipelines", require = 0)

@@ -34,6 +34,9 @@ class MixinCompatibilityTest {
 		CLIENT + "font.FontManagerMixin",
 		CLIENT + "font.FontProviderGlyphMapAccessor",
 		CLIENT + "font.FontSetMixin",
+		CLIENT + "font.LazyBitmapGlyphBitmapMixin",
+		CLIENT + "font.LazyBitmapImageDataMixin",
+		CLIENT + "font.LazyBitmapProviderMixin",
 		CLIENT + "font.SpaceProviderDefinitionCodecMixin",
 		CLIENT + "model.ModelManagerMixin"
 	);

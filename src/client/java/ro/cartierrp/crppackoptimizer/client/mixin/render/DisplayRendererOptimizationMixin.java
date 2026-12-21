@@ -1,5 +1,7 @@
 package ro.cartierrp.crppackoptimizer.client.mixin.render;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Transformation;
 import net.minecraft.client.Minecraft;
@@ -16,7 +18,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import ro.cartierrp.crppackoptimizer.client.render.CrpEntitySafety;
@@ -103,11 +104,11 @@ public abstract class DisplayRendererOptimizationMixin<T extends Display, S, ST 
 		}
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "submit(Lnet/minecraft/client/renderer/entity/state/DisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
 		at = @At(value = "NEW", target = "()Lorg/joml/Quaternionf;")
 	)
-	private Quaternionf crppackoptimizer$reuseOrientationQuaternion() {
+	private Quaternionf crppackoptimizer$reuseOrientationQuaternion(Operation<Quaternionf> original) {
 		return this.crppackoptimizer$reusedOrientation.identity();
 	}
 }

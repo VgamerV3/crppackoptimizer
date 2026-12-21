@@ -24,6 +24,17 @@ public final class PackForgeCompat {
 		return PackForgeServices.platform().isModLoaded("immediatelyfast");
 	}
 
+	public static boolean isMoreCullingPresent() {
+		if (!PackForgeServices.isInitialized()) {
+			return false;
+		}
+		return isMoreCullingPresent(PackForgeServices.platform()::isModLoaded);
+	}
+
+	static boolean isMoreCullingPresent(Predicate<String> isModLoaded) {
+		return isModLoaded.test("moreculling");
+	}
+
 	public static boolean mustPreservePlatformModelLoading() {
 		PackForgePlatform platform = PackForgeServices.platform();
 		return mustPreservePlatformModelLoading(platform.loaderName(), platform::isModLoaded);

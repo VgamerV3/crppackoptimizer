@@ -43,6 +43,7 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 	@Shadow protected abstract void resizeBuffers(int newCapacity);
 
 	@Unique private boolean crppackoptimizer$mirrorActive;
+	@Unique private boolean crppackoptimizer$registeredDirty;
 	@Unique private ByteBuffer crppackoptimizer$cpuMirror;
 	@Unique private int crppackoptimizer$dirtyStart = -1;
 	@Unique private int crppackoptimizer$dirtyEnd = 0;
@@ -92,7 +93,7 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 		if (!this.crppackoptimizer$mirrorActive || this.crppackoptimizer$cpuMirror == null) {
 			return;
 		}
-		if (this.lastData != null && this.lastData.equals(data)) {
+		if (this.lastData != null && this.nextBlock > 0 && this.lastData.equals(data)) {
 			long prevOffset = (long) (this.nextBlock - 1) * this.blockSize;
 			cir.setReturnValue(this.ringBuffer.currentBuffer().slice(prevOffset, this.blockSize));
 			return;
@@ -220,6 +221,7 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 		}
 		this.crppackoptimizer$dirtyStart = -1;
 		this.crppackoptimizer$dirtyEnd = 0;
+		this.crppackoptimizer$registeredDirty = false;
 		this.crppackoptimizer$mirrorActive = false;
 	}
 
@@ -232,7 +234,8 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 		if (end > this.crppackoptimizer$dirtyEnd) {
 			this.crppackoptimizer$dirtyEnd = end;
 		}
-		if (wasClean) {
+		if (!this.crppackoptimizer$registeredDirty) {
+			this.crppackoptimizer$registeredDirty = true;
 			DynamicMirrorRegistry.markDirty(this);
 		}
 	}
@@ -241,13 +244,12 @@ public abstract class DynamicGpuDataStorageMappedMixin<T extends DynamicGpuDataS
 	public void crppackoptimizer$flushDirtyMirror() {
 		int start = this.crppackoptimizer$dirtyStart;
 		int end = this.crppackoptimizer$dirtyEnd;
-		if (start < 0 || end <= start || this.crppackoptimizer$cpuMirror == null || this.ringBuffer == null) {
-			this.crppackoptimizer$dirtyStart = -1;
-			this.crppackoptimizer$dirtyEnd = 0;
-			return;
-		}
 		this.crppackoptimizer$dirtyStart = -1;
 		this.crppackoptimizer$dirtyEnd = 0;
+		this.crppackoptimizer$registeredDirty = false;
+		if (start < 0 || end <= start || this.crppackoptimizer$cpuMirror == null || this.ringBuffer == null) {
+			return;
+		}
 		GpuBuffer current = this.ringBuffer.currentBuffer();
 		if (current == null || current.isClosed()) {
 			return;

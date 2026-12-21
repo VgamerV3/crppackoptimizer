@@ -47,8 +47,7 @@ public abstract class SharedZipFileAccessMixin implements SharedZipFileAccessBri
 			this.crppackoptimizer$state.close();
 		} catch (IOException exception) {
 			PackForge.LOGGER.warn(
-				"Failed to close CRPPackOptimizer ZIP state for {}; vanilla ZIP close will continue",
-				this.crppackoptimizer$archiveFile(),
+				"Failed to close CRPPackOptimizer ZIP state for a resource pack archive; vanilla ZIP close will continue",
 				exception
 			);
 		}

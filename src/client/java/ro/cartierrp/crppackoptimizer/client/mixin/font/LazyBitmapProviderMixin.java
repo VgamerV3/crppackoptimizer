@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import ro.cartierrp.crppackoptimizer.client.font.LazyBitmapImageMetadata;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
 /**
@@ -28,12 +29,19 @@ public abstract class LazyBitmapProviderMixin {
 		GlyphProvider provider = cir.getReturnValue();
 		if (provider instanceof BitmapProvider bitmapProvider) {
 			BitmapProvider.ImageDataHolder holder = bitmapProvider.imageData;
-			if (holder != null && holder.image != null) {
+			if (holder != null && holder.image != null && !holder.image.isClosed()) {
 				NativeImage image = holder.image;
-				holder.image = null;
-				if (!image.isClosed()) {
-					image.close();
+				String namespace = holder.identifier != null ? holder.identifier.getNamespace() : "";
+				if (LazyBitmapImageMetadata.shouldRetainSmallBuiltin(
+					namespace,
+					image.getWidth(),
+					image.getHeight(),
+					image.format().components()
+				)) {
+					return;
 				}
+				holder.image = null;
+				image.close();
 			}
 		}
 	}
