@@ -64,6 +64,7 @@
 		"render.ParticleGroupCapMixin",
 		"render.PostChainDeadPassMixin",
 		"render.UberGpuBufferBudgetMixin",
+		"shader.CachedIncludeSourceMixin",
 		"shader.GlPipelineRecompilerMixin",
 		"shader.GlProgramBinaryHintMixin",
 		"shader.GlslCompilerMixin",

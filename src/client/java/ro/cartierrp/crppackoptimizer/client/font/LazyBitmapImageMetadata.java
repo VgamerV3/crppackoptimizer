@@ -24,7 +24,7 @@ public interface LazyBitmapImageMetadata {
 			return false;
 		}
 		long bytes = (long) width * (long) height * (long) components;
-		return bytes <= 64L * 1024L;
+		return bytes <= 1024L * 1024L;
 	}
 
 	/** Computes {@code isColored} from PNG channel count, matching vanilla {@code format().components() > 1}. */

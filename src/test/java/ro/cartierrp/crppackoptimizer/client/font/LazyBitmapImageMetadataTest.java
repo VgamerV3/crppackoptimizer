@@ -17,11 +17,15 @@ class LazyBitmapImageMetadataTest {
 	}
 
 	@Test
-	void retainsOnlySmallBuiltinMinecraftSheets() {
+	void retainsSmallAndMediumBuiltinMinecraftSheets() {
 		// Standard 128x128 RGBA ascii.png = 65536 bytes -> retained
 		assertTrue(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("minecraft", 128, 128, 4));
-		// Large minecraft unicode sheet = 256x256 RGBA = 262144 bytes -> evicted
-		assertFalse(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("minecraft", 256, 256, 4));
+		// Built-in accented.png = 144x900 RGBA = 518400 bytes -> retained under 1 MiB cap
+		assertTrue(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("minecraft", 144, 900, 4));
+		// Built-in nonlatin_european.png = 128x536 RGBA = 274432 bytes -> retained
+		assertTrue(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("minecraft", 128, 536, 4));
+		// Oversized > 1 MiB minecraft sheet = 1024x1024 RGBA = 4 MiB -> evicted
+		assertFalse(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("minecraft", 1024, 1024, 4));
 		// Any custom pack namespace is always evicted lazily regardless of size
 		assertFalse(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("crpuis", 64, 64, 4));
 		assertFalse(LazyBitmapImageMetadata.shouldRetainSmallBuiltin("cartierrp", 16, 16, 4));

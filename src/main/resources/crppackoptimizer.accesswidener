@@ -68,6 +68,8 @@ accessible	class	net/minecraft/client/renderer/StagedVertexBuffer$GpuBufferPool$
 
 accessible	field	net/minecraft/client/renderer/GameRenderer	mainRenderTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
 mutable	field	net/minecraft/client/renderer/GameRenderer	mainRenderTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
+accessible	field	net/minecraft/client/renderer/GameRenderer	hud3DTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
+mutable	field	net/minecraft/client/renderer/GameRenderer	hud3DTarget	Lcom/mojang/blaze3d/pipeline/RenderTarget;
 accessible	field	net/minecraft/client/renderer/PostPass	name	Ljava/lang/String;
 accessible	field	net/minecraft/client/renderer/PostPass	outputTargetId	Lnet/minecraft/resources/Identifier;
 accessible	method	net/minecraft/world/entity/Display	getWidth	()F

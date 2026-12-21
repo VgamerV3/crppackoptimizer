@@ -44,6 +44,7 @@ public abstract class LazyBitmapImageDataMixin
 	@Unique private int crppackoptimizer$height;
 	@Unique private int crppackoptimizer$components = 4;
 	@Unique private boolean crppackoptimizer$colored = true;
+	@Unique private GpuBuffer crppackoptimizer$transientFallback;
 
 	@Inject(method = "<init>", at = @At("RETURN"))
 	private void crppackoptimizer$captureImageMetadata(Identifier identifier, NativeImage image, CallbackInfo ci) {
@@ -102,7 +103,7 @@ public abstract class LazyBitmapImageDataMixin
 		GpuBuffer buffer = this.gpuBuffer;
 		this.gpuBuffer = null;
 		if (buffer != null && !buffer.isClosed()) {
-			buffer.close();
+			FontBitmapLruCache.deferClose(buffer);
 		}
 	}
 
@@ -150,6 +151,13 @@ public abstract class LazyBitmapImageDataMixin
 				MemoryUtil.memCopy(pixels, mapped.data());
 			}
 			this.gpuBuffer = buffer;
+			if (this.crppackoptimizer$transientFallback != null) {
+				GpuBuffer oldFallback = this.crppackoptimizer$transientFallback;
+				this.crppackoptimizer$transientFallback = null;
+				if (!oldFallback.isClosed()) {
+					FontBitmapLruCache.deferClose(oldFallback);
+				}
+			}
 			FontBitmapLruCache.registerAndEvict(this, byteSize);
 			return buffer;
 		} catch (IOException exception) {
@@ -160,6 +168,11 @@ public abstract class LazyBitmapImageDataMixin
 
 	@Unique
 	private GpuBuffer crppackoptimizer$allocateFallbackBuffer() {
+		// Never cache the blank fallback into this.gpuBuffer so subsequent calls retry real decoding.
+		GpuBuffer existing = this.crppackoptimizer$transientFallback;
+		if (existing != null && !existing.isClosed()) {
+			return existing;
+		}
 		long bytes = LazyBitmapImageMetadata.fallbackBufferBytes(
 			this.crppackoptimizer$width,
 			this.crppackoptimizer$height,
@@ -173,8 +186,7 @@ public abstract class LazyBitmapImageDataMixin
 		try (GpuBufferSlice.MappedView mapped = buffer.map(false, true)) {
 			MemoryUtil.memSet(mapped.data(), 0);
 		}
-		this.gpuBuffer = buffer;
-		FontBitmapLruCache.registerAndEvict(this, bytes);
+		this.crppackoptimizer$transientFallback = buffer;
 		return buffer;
 	}
 
@@ -188,10 +200,18 @@ public abstract class LazyBitmapImageDataMixin
 			this.image = null;
 		}
 		if (this.gpuBuffer != null) {
-			if (!this.gpuBuffer.isClosed()) {
-				this.gpuBuffer.close();
-			}
+			GpuBuffer buffer = this.gpuBuffer;
 			this.gpuBuffer = null;
+			if (!buffer.isClosed()) {
+				FontBitmapLruCache.deferClose(buffer);
+			}
+		}
+		if (this.crppackoptimizer$transientFallback != null) {
+			GpuBuffer fallback = this.crppackoptimizer$transientFallback;
+			this.crppackoptimizer$transientFallback = null;
+			if (!fallback.isClosed()) {
+				FontBitmapLruCache.deferClose(fallback);
+			}
 		}
 	}
 }

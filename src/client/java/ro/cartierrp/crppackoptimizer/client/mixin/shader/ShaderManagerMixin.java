@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ro.cartierrp.crppackoptimizer.client.shader.IncludeSourceHashRegistry;
 import ro.cartierrp.crppackoptimizer.client.shader.OitPipelines;
 import ro.cartierrp.crppackoptimizer.client.shader.PipelineCompilePacer;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
@@ -201,15 +202,9 @@ public abstract class ShaderManagerMixin {
 		if (include == null) {
 			return "";
 		}
-		try {
-			long ptr = include.includeResultPtr();
-			if (ptr != 0L) {
-				String content = org.lwjgl.util.shaderc.ShadercIncludeResult.create(ptr).contentString();
-				if (content != null) {
-					return ShaderDiskCache.sha256Hex(content);
-				}
-			}
-		} catch (Throwable ignored) {
+		String cached = IncludeSourceHashRegistry.hashFor(include.includeResultPtr());
+		if (cached != null) {
+			return cached;
 		}
 		return Integer.toHexString(System.identityHashCode(include));
 	}

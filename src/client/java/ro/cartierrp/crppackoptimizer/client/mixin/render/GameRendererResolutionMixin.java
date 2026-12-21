@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import ro.cartierrp.crppackoptimizer.client.font.FontBitmapLruCache;
 import ro.cartierrp.crppackoptimizer.client.render.ChunkUploadBudgeter;
 import ro.cartierrp.crppackoptimizer.client.render.GuiCacheFbo;
 import ro.cartierrp.crppackoptimizer.client.render.WorldResolutionScaler;
@@ -32,7 +33,6 @@ import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
 
 import java.util.Optional;
-import java.util.OptionalDouble;
 
 /**
  * Scales the 3D world render target during renderLevel -> blitEntityOutline -> applyPostEffects,
@@ -44,14 +44,18 @@ public abstract class GameRendererResolutionMixin {
 	@Shadow @Final private GameRenderState gameRenderState;
 	@Shadow @Final private GlobalSettingsUniform globalSettingsUniform;
 	@Shadow @Final @Mutable private RenderTarget mainRenderTarget;
+	@Shadow @Final @Mutable private RenderTarget hud3DTarget;
 
 	@Unique private TextureTarget crppackoptimizer$scaledWorldTarget;
 	@Unique private RenderTarget crppackoptimizer$savedNativeTarget;
+	@Unique private TextureTarget crppackoptimizer$scaledHud3dTarget;
+	@Unique private RenderTarget crppackoptimizer$savedNativeHud3dTarget;
 	@Unique private boolean crppackoptimizer$worldScaledThisFrame;
 
 	@Inject(method = "render", at = @At("HEAD"))
 	private void crppackoptimizer$beginFrameBudgets(CallbackInfo ci) {
 		ChunkUploadBudgeter.beginFrame();
+		FontBitmapLruCache.drainDeferredCloses();
 		String scaleCfg = FeatureFlags.worldResolutionScale();
 		if (WorldResolutionScaler.parseConfiguredScale(scaleCfg) < 0.0f) {
 			WorldResolutionScaler.recordFrameAndUpdateAuto(System.nanoTime(), FeatureFlags.worldResolutionTargetFps());
@@ -68,6 +72,7 @@ public abstract class GameRendererResolutionMixin {
 	private void crppackoptimizer$swapToScaledWorldTarget(CallbackInfo ci) {
 		this.crppackoptimizer$worldScaledThisFrame = false;
 		this.crppackoptimizer$savedNativeTarget = null;
+		this.crppackoptimizer$savedNativeHud3dTarget = null;
 		int winW = this.gameRenderState.windowRenderState.width;
 		int winH = this.gameRenderState.windowRenderState.height;
 		long gameTime = this.gameRenderState.shouldRenderLevel ? this.gameRenderState.levelRenderState.gameTime : 0L;
@@ -95,6 +100,16 @@ public abstract class GameRendererResolutionMixin {
 				GpuFormat.RGBA8_UNORM,
 				GpuFormat.D32_FLOAT
 			);
+			if (this.crppackoptimizer$scaledHud3dTarget != null) {
+				this.crppackoptimizer$scaledHud3dTarget.destroyBuffers();
+			}
+			this.crppackoptimizer$scaledHud3dTarget = new TextureTarget(
+				"CRP Scaled 3D HUD",
+				target.width(),
+				target.height(),
+				null,
+				GpuFormat.D32_FLOAT
+			);
 		}
 		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
 			this.crppackoptimizer$scaledWorldTarget.getColorTexture(),
@@ -103,7 +118,9 @@ public abstract class GameRendererResolutionMixin {
 			0.0
 		);
 		this.crppackoptimizer$savedNativeTarget = this.mainRenderTarget;
+		this.crppackoptimizer$savedNativeHud3dTarget = this.hud3DTarget;
 		this.mainRenderTarget = this.crppackoptimizer$scaledWorldTarget;
+		this.hud3DTarget = this.crppackoptimizer$scaledHud3dTarget;
 		this.crppackoptimizer$worldScaledThisFrame = true;
 		this.crppackoptimizer$updateGlobalSettingsSize(target.width(), target.height());
 	}
@@ -121,9 +138,14 @@ public abstract class GameRendererResolutionMixin {
 			return;
 		}
 		RenderTarget nativeTarget = this.crppackoptimizer$savedNativeTarget;
+		RenderTarget nativeHud3d = this.crppackoptimizer$savedNativeHud3dTarget;
 		TextureTarget scaledTarget = this.crppackoptimizer$scaledWorldTarget;
 		this.mainRenderTarget = nativeTarget;
+		if (nativeHud3d != null) {
+			this.hud3DTarget = nativeHud3d;
+		}
 		this.crppackoptimizer$savedNativeTarget = null;
+		this.crppackoptimizer$savedNativeHud3dTarget = null;
 		this.crppackoptimizer$worldScaledThisFrame = false;
 
 		int winW = this.gameRenderState.windowRenderState.width;
@@ -138,7 +160,11 @@ public abstract class GameRendererResolutionMixin {
 	private void crppackoptimizer$ensureNativeTargetRestored(CallbackInfo ci) {
 		if (this.crppackoptimizer$worldScaledThisFrame && this.crppackoptimizer$savedNativeTarget != null) {
 			this.mainRenderTarget = this.crppackoptimizer$savedNativeTarget;
+			if (this.crppackoptimizer$savedNativeHud3dTarget != null) {
+				this.hud3DTarget = this.crppackoptimizer$savedNativeHud3dTarget;
+			}
 			this.crppackoptimizer$savedNativeTarget = null;
+			this.crppackoptimizer$savedNativeHud3dTarget = null;
 			this.crppackoptimizer$worldScaledThisFrame = false;
 		}
 	}
@@ -149,7 +175,12 @@ public abstract class GameRendererResolutionMixin {
 			this.crppackoptimizer$scaledWorldTarget.destroyBuffers();
 			this.crppackoptimizer$scaledWorldTarget = null;
 		}
+		if (this.crppackoptimizer$scaledHud3dTarget != null) {
+			this.crppackoptimizer$scaledHud3dTarget.destroyBuffers();
+			this.crppackoptimizer$scaledHud3dTarget = null;
+		}
 		GuiCacheFbo.destroy();
+		FontBitmapLruCache.flushAllDeferredCloses();
 	}
 
 	@Unique
@@ -187,22 +218,20 @@ public abstract class GameRendererResolutionMixin {
 			);
 			return;
 		}
-		// Backend-agnostic fallback pass for non-OpenGL backends.
+		// Backend-agnostic depthless opaque blit pass for non-OpenGL backends (Vulkan).
 		try (RenderPass pass = encoder.createRenderPass(
 			() -> "CRP World Upscale",
 			dst.getColorTextureView(),
-			Optional.empty(),
-			dst.getDepthTextureView(),
-			OptionalDouble.empty()
+			Optional.empty()
 		)) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT));
 			RenderSystem.bindDefaultUniforms(pass);
+			pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
 			pass.setUniform(
 				"InSampler",
 				src.getColorTextureView(),
 				RenderSystem.getSamplerCache().getClampToEdge(linear ? FilterMode.LINEAR : FilterMode.NEAREST)
 			);
-			pass.draw(0, 3, 1, 0);
+			pass.draw(3, 1, 0, 0);
 		}
 	}
 }
