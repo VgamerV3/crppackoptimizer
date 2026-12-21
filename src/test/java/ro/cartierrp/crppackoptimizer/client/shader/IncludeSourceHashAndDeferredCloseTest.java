@@ -20,16 +20,20 @@ class IncludeSourceHashAndDeferredCloseTest {
 	void includeSourceHashRegistryLifecycle() {
 		IncludeSourceHashRegistry.register(0L, "ignored");
 		assertNull(IncludeSourceHashRegistry.hashFor(0L));
+		assertNull(IncludeSourceHashRegistry.contentFor(0L));
 
 		long ptr = 0x12345678L;
 		IncludeSourceHashRegistry.register(ptr, "uniform float Time;");
 		assertEquals(ShaderDiskCache.sha256Hex("uniform float Time;"), IncludeSourceHashRegistry.hashFor(ptr));
+		assertEquals("uniform float Time;", IncludeSourceHashRegistry.contentFor(ptr));
 
 		IncludeSourceHashRegistry.register(ptr, null);
 		assertEquals(ShaderDiskCache.sha256Hex(""), IncludeSourceHashRegistry.hashFor(ptr));
+		assertEquals("", IncludeSourceHashRegistry.contentFor(ptr));
 
 		IncludeSourceHashRegistry.unregister(ptr);
 		assertNull(IncludeSourceHashRegistry.hashFor(ptr));
+		assertNull(IncludeSourceHashRegistry.contentFor(ptr));
 	}
 
 	@Test

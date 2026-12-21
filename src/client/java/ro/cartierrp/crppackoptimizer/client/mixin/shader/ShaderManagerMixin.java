@@ -53,6 +53,9 @@ public abstract class ShaderManagerMixin {
 	private static final Map<RenderPipeline, String> CRPPACKOPTIMIZER$LIVE_FINGERPRINTS = new ConcurrentHashMap<>();
 
 	@Unique
+	private static final Map<RenderPipeline, CompiledRenderPipeline> CRPPACKOPTIMIZER$LAST_APPLIED = new ConcurrentHashMap<>();
+
+	@Unique
 	private static final Set<CompiledRenderPipeline> CRPPACKOPTIMIZER$CARRIED_OVER =
 		Collections.newSetFromMap(new ConcurrentHashMap<>());
 
@@ -91,6 +94,17 @@ public abstract class ShaderManagerMixin {
 		if (!CRPPACKOPTIMIZER$CARRIED_OVER.isEmpty()) {
 			CRPPACKOPTIMIZER$CARRIED_OVER.clear();
 		}
+		CRPPACKOPTIMIZER$LAST_APPLIED.clear();
+		PipelineCache currentCache = RenderSystem.currentPipelineCache;
+		if (currentCache != null && currentCache.cache != null) {
+			for (var entry : currentCache.cache.entrySet()) {
+				RenderPipeline key = entry.getKey();
+				CompiledRenderPipeline value = entry.getValue();
+				if (key != null && value != null && !value.isClosed()) {
+					CRPPACKOPTIMIZER$LAST_APPLIED.put(key, value);
+				}
+			}
+		}
 	}
 
 	@WrapMethod(method = "compilePipelines", require = 0)
@@ -107,7 +121,6 @@ public abstract class ShaderManagerMixin {
 		}
 
 		// Carry over live compiled pipelines whose shader sources and defines are unchanged.
-		PipelineCache currentCache = FeatureFlags.reloadOptimizerEnabled() ? RenderSystem.currentPipelineCache : null;
 		Map<RenderPipeline, CompiledRenderPipeline> reused = new IdentityHashMap<>();
 		List<RenderPipeline> toCompile = new ArrayList<>(pipelines.size());
 		Map<RenderPipeline, String> newFingerprints = new IdentityHashMap<>(pipelines.size());
@@ -115,9 +128,9 @@ public abstract class ShaderManagerMixin {
 		for (RenderPipeline pipeline : pipelines) {
 			String fp = crppackoptimizer$pipelineFingerprint(pipeline, source);
 			newFingerprints.put(pipeline, fp);
-			if (currentCache != null && currentCache.cache != null) {
+			if (FeatureFlags.reloadOptimizerEnabled()) {
 				String prevFp = CRPPACKOPTIMIZER$LIVE_FINGERPRINTS.get(pipeline);
-				CompiledRenderPipeline existing = currentCache.cache.get(pipeline);
+				CompiledRenderPipeline existing = CRPPACKOPTIMIZER$LAST_APPLIED.get(pipeline);
 				if (existing != null && !existing.isClosed() && fp.equals(prevFp)) {
 					reused.put(pipeline, existing);
 					CRPPACKOPTIMIZER$CARRIED_OVER.add(existing);

@@ -94,7 +94,7 @@ class Wave4RuntimeFpsTest {
 	void deadAnimationPostPassDetectionMatchesOnlyWhenRealismInactive() {
 		Identifier animChain = Identifier.fromNamespaceAndPath("crpanimations", "main");
 		assertTrue(WorldResolutionScaler.isDeadAnimationPostPass(animChain, "crpanimations:body_mark", false));
-		assertTrue(WorldResolutionScaler.isDeadAnimationPostPass(animChain, "crpanimations:state_copy", false));
+		assertFalse(WorldResolutionScaler.isDeadAnimationPostPass(animChain, "crpanimations:state_copy", false));
 		assertFalse(WorldResolutionScaler.isDeadAnimationPostPass(animChain, "crpanimations:body_mark", true));
 		assertFalse(WorldResolutionScaler.isDeadAnimationPostPass(animChain, "crpanimations:other_pass", false));
 		assertFalse(WorldResolutionScaler.isDeadAnimationPostPass(

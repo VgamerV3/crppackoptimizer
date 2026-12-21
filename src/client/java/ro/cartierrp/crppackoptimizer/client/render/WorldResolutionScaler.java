@@ -146,7 +146,7 @@ public final class WorldResolutionScaler {
 		if (!isAnimChain && !isAnimPass) {
 			return false;
 		}
-		return passName.contains("body_mark") || passName.contains("state_copy");
+		return passName.contains("body_mark");
 	}
 
 	public static float currentAutoScale() {

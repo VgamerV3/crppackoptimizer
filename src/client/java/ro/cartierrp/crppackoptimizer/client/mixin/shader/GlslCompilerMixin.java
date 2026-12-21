@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import ro.cartierrp.crppackoptimizer.client.shader.IncludeSourceHashRegistry;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
@@ -54,6 +55,9 @@ public abstract class GlslCompilerMixin {
 			return original.call(name, source, shaderType, defines, includeSource);
 		}
 		String key = crppackoptimizer$computeSpvCacheKey(source, shaderType, defines, includeSource);
+		if (key == null) {
+			return original.call(name, source, shaderType, defines, includeSource);
+		}
 		byte[] cached = ShaderDiskCache.loadSpv(key);
 		if (cached != null && cached.length >= 20 && (cached.length & 3) == 0) {
 			ByteBuffer buf = MemoryUtil.memCalloc(cached.length);
@@ -102,6 +106,9 @@ public abstract class GlslCompilerMixin {
 			}
 		}
 		String includesFingerprint = crppackoptimizer$hashTransitiveIncludes(source, includeSource);
+		if (includesFingerprint == null) {
+			return null;
+		}
 		return ShaderDiskCache.sha256Hex(sb.toString(), source, includesFingerprint);
 	}
 
@@ -129,12 +136,13 @@ public abstract class GlslCompilerMixin {
 				}
 				ShaderSource.CachedIncludeSource inc = includeSource.getInclude(id);
 				if (inc != null) {
-					// Include ptr address is session-local, so read UTF-8 content from includeResultPtr if possible or fallback to source string.
 					String content = crppackoptimizer$readIncludeContent(inc);
-					if (content != null) {
-						acc.append(rawRef).append('=').append(ShaderDiskCache.sha256Hex(content)).append('\n');
-						queue.add(content);
+					String hash = IncludeSourceHashRegistry.hashFor(inc.includeResultPtr());
+					if (content == null || hash == null) {
+						return null;
 					}
+					acc.append(rawRef).append('=').append(hash).append('\n');
+					queue.add(content);
 				}
 			}
 		}
@@ -143,16 +151,6 @@ public abstract class GlslCompilerMixin {
 
 	@Unique
 	private static String crppackoptimizer$readIncludeContent(ShaderSource.CachedIncludeSource inc) {
-		try {
-			// CachedIncludeSource wraps a ShadercIncludeResult native struct.
-			long ptr = inc.includeResultPtr();
-			if (ptr == 0L) {
-				return null;
-			}
-			org.lwjgl.util.shaderc.ShadercIncludeResult res = org.lwjgl.util.shaderc.ShadercIncludeResult.create(ptr);
-			return res.contentString();
-		} catch (Throwable ignored) {
-			return null;
-		}
+		return inc == null ? null : IncludeSourceHashRegistry.contentFor(inc.includeResultPtr());
 	}
 }
