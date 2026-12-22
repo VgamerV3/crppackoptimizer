@@ -14,6 +14,7 @@ public final class CrpHandshakeState {
 	private static volatile int detectedTier = detectCpuRamTier();
 	private static volatile int maxTextureSize = 8192;
 	private static volatile boolean integratedGpu = false;
+	private static volatile long dedicatedVramMiB = -1L;
 	private static volatile boolean persistentMappingSupported = true;
 	private static volatile int serverHintTier = -1;
 	private static volatile boolean serverHintReceived = false;
@@ -21,8 +22,13 @@ public final class CrpHandshakeState {
 	private static volatile int remainingJoinSettleTicks = 0;
 
 	public static void updateGpuCapabilities(int maxTexSize, String rendererName, boolean persistentMapping) {
+		updateGpuCapabilities(maxTexSize, rendererName, persistentMapping, -1L);
+	}
+
+	public static void updateGpuCapabilities(int maxTexSize, String rendererName, boolean persistentMapping, long vramMiB) {
 		maxTextureSize = Math.max(2048, maxTexSize);
 		persistentMappingSupported = persistentMapping;
+		dedicatedVramMiB = vramMiB;
 		String lower = rendererName == null ? "" : rendererName.toLowerCase(Locale.ROOT);
 		integratedGpu = !persistentMapping
 			|| lower.contains("integrated")
@@ -34,24 +40,66 @@ public final class CrpHandshakeState {
 			|| lower.contains("radeon(tm) graphics")
 			|| lower.contains("llvmpipe")
 			|| lower.contains("swiftshader");
+		boolean entry4GbDiscrete = !integratedGpu && isEntry4GbDiscreteGpu(rendererName, vramMiB);
 		detectedTier = computeAutoTier(
 			Runtime.getRuntime().availableProcessors(),
 			Runtime.getRuntime().maxMemory(),
 			maxTextureSize,
 			integratedGpu,
-			persistentMapping
+			persistentMapping,
+			entry4GbDiscrete
 		);
 	}
 
+	public static boolean isEntry4GbDiscreteGpu(String rendererName, long vramMiB) {
+		if (vramMiB > 0L && vramMiB <= 4608L) {
+			return true;
+		}
+		if (rendererName == null || rendererName.isBlank()) {
+			return false;
+		}
+		String lower = rendererName.toLowerCase(Locale.ROOT);
+		return lower.contains("gtx 1650")
+			|| lower.contains("gtx 1050")
+			|| lower.contains("gtx 1630")
+			|| lower.contains("rtx 2050")
+			|| lower.contains("mx1")
+			|| lower.contains("mx2")
+			|| lower.contains("mx3")
+			|| lower.contains("mx4")
+			|| lower.contains("mx5")
+			|| lower.contains("rx 5500m")
+			|| lower.contains("rx 5300m")
+			|| lower.contains("rx 6500")
+			|| lower.contains("rx 6400")
+			|| lower.contains("rx 550")
+			|| lower.contains("rx 560");
+	}
+
 	public static int computeAutoTier(int cores, long maxHeapBytes, int maxTexSize, boolean igpu, boolean persistentMap) {
+		return computeAutoTier(cores, maxHeapBytes, maxTexSize, igpu, persistentMap, false);
+	}
+
+	public static int computeAutoTier(
+		int cores,
+		long maxHeapBytes,
+		int maxTexSize,
+		boolean igpu,
+		boolean persistentMap,
+		boolean entry4GbDiscrete
+	) {
 		long maxHeapMiB = maxHeapBytes / (1024L * 1024L);
 		if (!persistentMap || maxTexSize <= 4096 || (igpu && cores <= 4) || maxHeapMiB <= 2560L) {
 			return TIER_LOW;
 		}
-		if (igpu || cores <= 6 || maxHeapMiB <= 4608L || maxTexSize <= 8192) {
+		if (igpu || entry4GbDiscrete || cores <= 6 || maxHeapMiB <= 4608L || maxTexSize <= 8192) {
 			return TIER_MEDIUM;
 		}
 		return TIER_HIGH;
+	}
+
+	public static long dedicatedVramMiB() {
+		return dedicatedVramMiB;
 	}
 
 	public static int computeMaxTexTier(int maxTexSize) {
@@ -151,6 +199,7 @@ public final class CrpHandshakeState {
 		detectedTier = detectCpuRamTier();
 		maxTextureSize = 8192;
 		integratedGpu = false;
+		dedicatedVramMiB = -1L;
 		persistentMappingSupported = true;
 		serverHintTier = -1;
 		serverHintReceived = false;

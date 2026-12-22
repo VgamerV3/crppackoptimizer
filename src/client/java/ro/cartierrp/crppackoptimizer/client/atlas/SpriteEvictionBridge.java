@@ -14,5 +14,13 @@ public interface SpriteEvictionBridge {
 	 */
 	long crppackoptimizer$evictNativeImages();
 
+	/**
+	 * Closes downsampled off-heap mip levels ({@code byMipLevel[1..N]}) immediately after
+	 * atlas upload while keeping {@code originalImage} intact for model baking and culling.
+	 *
+	 * @return estimated off-heap bytes freed
+	 */
+	long crppackoptimizer$evictDownsampledMipLevels();
+
 	boolean crppackoptimizer$isEvicted();
 }

@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import ro.cartierrp.crppackoptimizer.network.CrpClientCapsPayload;
+import ro.cartierrp.crppackoptimizer.network.CrpUiEscPayload;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,7 @@ public abstract class ServerboundCustomPayloadPacketMixin {
 	) {
 		List<CustomPacketPayload.TypeAndCodec<? super FriendlyByteBuf, ?>> updated = new ArrayList<>(original);
 		updated.add(new CustomPacketPayload.TypeAndCodec<>(CrpClientCapsPayload.TYPE, CrpClientCapsPayload.STREAM_CODEC));
+		updated.add(new CustomPacketPayload.TypeAndCodec<>(CrpUiEscPayload.TYPE, CrpUiEscPayload.STREAM_CODEC));
 		return updated;
 	}
 }

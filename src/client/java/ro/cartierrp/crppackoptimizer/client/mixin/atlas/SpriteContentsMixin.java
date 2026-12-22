@@ -54,6 +54,29 @@ public abstract class SpriteContentsMixin implements MipSpriteAccess, SpriteEvic
 	}
 
 	@Override
+	public long crppackoptimizer$evictDownsampledMipLevels() {
+		if (crppackoptimizer$evicted) {
+			return 0L;
+		}
+		NativeImage orig = this.originalImage;
+		NativeImage[] mips = this.byMipLevel;
+		if (mips == null || mips.length <= 1) {
+			return 0L;
+		}
+		long freedMips = 0L;
+		for (int i = 1; i < mips.length; i++) {
+			NativeImage mip = mips[i];
+			if (mip != null && mip != orig && !mip.isClosed()) {
+				freedMips += (long) mip.getWidth() * (long) mip.getHeight() * 4L;
+				mip.close();
+			}
+			mips[i] = null;
+		}
+		this.byMipLevel = (orig != null && !orig.isClosed()) ? new NativeImage[] { orig } : new NativeImage[0];
+		return freedMips;
+	}
+
+	@Override
 	public long crppackoptimizer$evictNativeImages() {
 		if (crppackoptimizer$evicted || this.isAnimated()) {
 			return 0L;
@@ -65,18 +88,7 @@ public abstract class SpriteContentsMixin implements MipSpriteAccess, SpriteEvic
 		// and lazily at runtime for quad translucency and item-frame culling. Retain originalImage
 		// while still reclaiming downsampled mip levels (byMipLevel[1..N]).
 		if (PackForgeCompat.isMoreCullingPresent()) {
-			long freedMips = 0L;
-			if (mips != null && mips.length > 1) {
-				for (int i = 1; i < mips.length; i++) {
-					NativeImage mip = mips[i];
-					if (mip != null && mip != orig && !mip.isClosed()) {
-						freedMips += (long) mip.getWidth() * (long) mip.getHeight() * 4L;
-						mip.close();
-					}
-				}
-				this.byMipLevel = orig != null ? new NativeImage[] { orig } : new NativeImage[0];
-			}
-			return freedMips;
+			return this.crppackoptimizer$evictDownsampledMipLevels();
 		}
 
 		// Build compact translucency bitset ONLY for sprites that contain translucent pixels

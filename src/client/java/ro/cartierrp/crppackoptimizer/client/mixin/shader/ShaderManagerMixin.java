@@ -24,6 +24,7 @@ import ro.cartierrp.crppackoptimizer.client.shader.IncludeSourceHashRegistry;
 import ro.cartierrp.crppackoptimizer.client.shader.OitPipelines;
 import ro.cartierrp.crppackoptimizer.client.shader.PipelineCompilePacer;
 import ro.cartierrp.crppackoptimizer.client.shader.ShaderDiskCache;
+import ro.cartierrp.crppackoptimizer.client.shader.VulkanPipelineCacheManager;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
 
@@ -105,6 +106,7 @@ public abstract class ShaderManagerMixin {
 				}
 			}
 		}
+		VulkanPipelineCacheManager.saveIfDirty();
 	}
 
 	@WrapMethod(method = "compilePipelines", require = 0)

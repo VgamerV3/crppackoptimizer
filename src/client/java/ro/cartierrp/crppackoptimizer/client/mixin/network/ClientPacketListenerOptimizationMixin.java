@@ -23,6 +23,8 @@ import ro.cartierrp.crppackoptimizer.client.render.ItemDisplayRenderCache;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 import ro.cartierrp.crppackoptimizer.network.CrpHandshakeState;
 import ro.cartierrp.crppackoptimizer.network.CrpPerfHintPayload;
+import ro.cartierrp.crppackoptimizer.network.CrpUiState;
+import ro.cartierrp.crppackoptimizer.network.CrpUiStatePayload;
 
 import java.util.BitSet;
 import java.util.Iterator;
@@ -94,12 +96,18 @@ public abstract class ClientPacketListenerOptimizationMixin extends ClientCommon
 		if (payload instanceof CrpPerfHintPayload hint && FeatureFlags.crpHandshakeEnabled()) {
 			CrpHandshakeState.applyPerfHint(hint);
 			ci.cancel();
+			return;
+		}
+		if (payload instanceof CrpUiStatePayload uiState && FeatureFlags.crpHandshakeEnabled()) {
+			CrpUiState.applyState(uiState);
+			ci.cancel();
 		}
 	}
 
 	@Inject(method = "close", at = @At("HEAD"))
 	private void crppackoptimizer$resetHandshakeOnClose(CallbackInfo ci) {
 		CrpHandshakeState.onDisconnect();
+		CrpUiState.onDisconnect();
 		GuiCacheFbo.invalidate();
 		ItemDisplayRenderCache.clear();
 	}

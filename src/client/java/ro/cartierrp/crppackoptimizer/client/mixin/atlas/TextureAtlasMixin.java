@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.SpriteContents;
@@ -24,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasBandCompositor;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasDiagnostics;
 import ro.cartierrp.crppackoptimizer.client.atlas.AtlasReuseCache;
+import ro.cartierrp.crppackoptimizer.client.atlas.SpriteEvictionBridge;
 import ro.cartierrp.crppackoptimizer.client.gl.GlStateShadow;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
@@ -84,6 +86,7 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 			|| this.height <= 0
 			|| this.sprites == null) {
 			original.call();
+			crppackoptimizer$releaseMipLevelsAfterUpload();
 			return;
 		}
 
@@ -94,11 +97,13 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 				NativeImage[] mips = contents.byMipLevel;
 				if (mips == null || mips.length <= this.maxMipLevel) {
 					original.call();
+					crppackoptimizer$releaseMipLevelsAfterUpload();
 					return;
 				}
 				for (int m = 0; m <= this.maxMipLevel; m++) {
 					if (mips[m] == null || mips[m].isClosed() || mips[m].format() != NativeImage.Format.RGBA) {
 						original.call();
+						crppackoptimizer$releaseMipLevelsAfterUpload();
 						return;
 					}
 				}
@@ -108,6 +113,7 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 
 		if (staticSprites.isEmpty()) {
 			this.uploadAnimationFrames();
+			crppackoptimizer$releaseMipLevelsAfterUpload();
 			return;
 		}
 
@@ -115,6 +121,7 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 		long allocBytes = (long) this.width * (long) mip0BandH * AtlasBandCompositor.BYTES_PER_PIXEL;
 		if (allocBytes <= 0 || allocBytes > Integer.MAX_VALUE) {
 			original.call();
+			crppackoptimizer$releaseMipLevelsAfterUpload();
 			return;
 		}
 
@@ -187,6 +194,19 @@ public abstract class TextureAtlasMixin extends AbstractTexture {
 		}
 
 		this.uploadAnimationFrames();
+		crppackoptimizer$releaseMipLevelsAfterUpload();
+	}
+
+	@Unique
+	private void crppackoptimizer$releaseMipLevelsAfterUpload() {
+		if (!FeatureFlags.reloadOptimizerEnabled() || SharedConstants.DEBUG_DUMP_TEXTURE_ATLAS || this.sprites == null) {
+			return;
+		}
+		for (TextureAtlasSprite sprite : this.sprites) {
+			if (sprite != null && sprite.contents() instanceof SpriteEvictionBridge bridge) {
+				bridge.crppackoptimizer$evictDownsampledMipLevels();
+			}
+		}
 	}
 
 	@Unique

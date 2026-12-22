@@ -226,7 +226,7 @@ public final class ShaderDiskCache {
 		return new ProgramBinaryEntry(format, binary);
 	}
 
-	private static byte[] loadEncryptedBlob(Path path, int expectedMagic) {
+	static byte[] loadEncryptedBlob(Path path, int expectedMagic) {
 		byte[] plain = decryptFile(path);
 		if (plain == null) {
 			return null;
@@ -238,7 +238,7 @@ public final class ShaderDiskCache {
 		return payload;
 	}
 
-	private static void saveEncryptedBlob(Path path, int magic, byte[] payload) {
+	static void saveEncryptedBlob(Path path, int magic, byte[] payload) {
 		encryptFile(path, packBlob(magic, payload));
 	}
 
@@ -349,6 +349,10 @@ public final class ShaderDiskCache {
 				deleteQuietly(tmp);
 			}
 		}
+	}
+
+	static void deleteFileQuietly(Path file) {
+		deleteQuietly(file);
 	}
 
 	private static void deleteQuietly(Path file) {

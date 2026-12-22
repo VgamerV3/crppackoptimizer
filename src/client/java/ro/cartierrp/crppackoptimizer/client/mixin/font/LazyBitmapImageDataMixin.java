@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import ro.cartierrp.crppackoptimizer.PackForge;
 import ro.cartierrp.crppackoptimizer.client.font.FontBitmapLruCache;
 import ro.cartierrp.crppackoptimizer.client.font.LazyBitmapImageMetadata;
+import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -117,6 +118,15 @@ public abstract class LazyBitmapImageDataMixin
 		if (this.image != null && !this.image.isClosed()) {
 			this.crppackoptimizer$recordMetadata(this.image);
 			GpuBuffer created = original.call();
+			if (created != null && !created.isClosed() && FeatureFlags.reloadOptimizerEnabled()) {
+				// Free the CPU NativeImage copy immediately after GPU upload; metadata is cached
+				// above and LRU evictions lazily re-decode from ResourceManager if needed.
+				NativeImage uploaded = this.image;
+				this.image = null;
+				if (uploaded != null && !uploaded.isClosed()) {
+					uploaded.close();
+				}
+			}
 			long bytes = created != null
 				? Math.max(4L, created.size())
 				: LazyBitmapImageMetadata.fallbackBufferBytes(

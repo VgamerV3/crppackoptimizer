@@ -69,6 +69,8 @@
 		"shader.GlslCompilerMixin",
 		"shader.PipelineBuilderMixin",
 		"shader.ShaderManagerMixin",
+		"shader.VulkanDeviceCacheMixin",
+		"shader.VulkanRenderPipelineCacheMixin",
 		"sound.ChunkedSampleByteBufBatchMixin",
 		"sound.JOrbisBatchPcmMixin",
 		"sound.OpenAlChannelCapMixin",
@@ -93,6 +95,7 @@
 		"tick.SuppressTelemetryMixin",
 		"tick.VisualPickCacheMixin",
 		"ui.LoadingOverlayMixin",
+		"ui.UiEscInterceptMixin",
 		"observe.LoadingOverlayTraceMixin"
 	],
 	"injectors": {

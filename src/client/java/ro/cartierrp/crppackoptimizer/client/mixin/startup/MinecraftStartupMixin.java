@@ -2,6 +2,7 @@ package ro.cartierrp.crppackoptimizer.client.mixin.startup;
 
 import ro.cartierrp.crppackoptimizer.startup.StartupStatus;
 import ro.cartierrp.crppackoptimizer.startup.StartupTimings;
+import ro.cartierrp.crppackoptimizer.network.CrpUiState;
 import ro.cartierrp.crppackoptimizer.client.ui.ReloadSummaryToast;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.main.GameConfig;
@@ -62,6 +63,7 @@ public abstract class MinecraftStartupMixin {
 	@Inject(method = "runTick", at = @At("HEAD"))
 	private void crppackoptimizer$tickStart(boolean renderLevel, CallbackInfo ci) {
 		ReloadSummaryToast.pump();
+		CrpUiState.tick();
 		this.crppackoptimizer$sampleStart("tick");
 	}
 
