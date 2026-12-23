@@ -8,29 +8,33 @@ import java.lang.reflect.Method;
 
 /**
  * Suppresses Dynamic FPS background throttling and graphics-state downgrades
- * in-memory while Streamer Mode is enabled, without modifying {@code dynamic_fps.json}.
+ * in-memory while Streamer Mode is enabled, without modifying {@code dynamic_fps.json}
+ * and without triggering the top-center {@code "Dynamic FPS Disabled"} HUD banner.
  *
  * <p>Verified against Dynamic FPS 3.11.11+minecraft-26.3.0:
- * setting {@code dynamic_fps.impl.DynamicFPSMod#isKeybindDisabled = true} and calling
- * {@code onStatusChanged(true)} forces {@code PowerState.FOCUSED} and
- * {@code Config.ACTIVE}, preventing unfocused/hovered/invisible/abandoned FPS caps,
- * vsync overrides, and {@code GraphicsState.MINIMAL} hiding.</p>
+ * toggling {@code DynamicFPSConfig.INSTANCE.setEnabled(false)} and calling
+ * {@code DynamicFPSMod#onStatusChanged(true)} disables Dynamic FPS silently via
+ * {@code DynamicFPSMod#isDisabled()}, while leaving {@code isKeybindDisabled = false}
+ * so {@code HudInfoRenderer} never draws {@code gui.dynamic_fps.hud.disabled}.</p>
  */
 public final class DynamicFpsCompat {
-	private static final String DEFAULT_TARGET_CLASS = "dynamic_fps.impl.DynamicFPSMod";
+	private static final String DEFAULT_MOD_CLASS = "dynamic_fps.impl.DynamicFPSMod";
+	private static final String DEFAULT_CONFIG_CLASS = "dynamic_fps.impl.config.DynamicFPSConfig";
 
 	private static volatile boolean initialized;
 	private static volatile boolean available;
-	private static volatile Field disabledField;
+	private static volatile Object configInstance;
+	private static volatile Method enabledMethod;
+	private static volatile Method setEnabledMethod;
 	private static volatile Method statusChangedMethod;
 
 	private static volatile boolean suppressing;
-	private static volatile boolean savedPreviousDisabled;
+	private static volatile boolean savedPreviousEnabled;
 
 	private DynamicFpsCompat() {}
 
 	public static synchronized void apply(boolean streamerModeEnabled) {
-		ensureResolved(DEFAULT_TARGET_CLASS);
+		ensureResolved(DEFAULT_MOD_CLASS, DEFAULT_CONFIG_CLASS);
 		if (!available) {
 			return;
 		}
@@ -49,7 +53,7 @@ public final class DynamicFpsCompat {
 			return;
 		}
 		try {
-			if (!disabledField.getBoolean(null)) {
+			if (Boolean.TRUE.equals(enabledMethod.invoke(configInstance))) {
 				apply(true);
 			}
 		} catch (ReflectiveOperationException | LinkageError ignored) {
@@ -57,9 +61,9 @@ public final class DynamicFpsCompat {
 		}
 	}
 
-	static synchronized void applyForTest(String className, boolean streamerModeEnabled) {
+	static synchronized void applyForTest(String modClassName, String configClassName, boolean streamerModeEnabled) {
 		resetForTest();
-		ensureResolved(className);
+		ensureResolved(modClassName, configClassName);
 		if (available) {
 			applyResolved(streamerModeEnabled);
 		}
@@ -74,10 +78,12 @@ public final class DynamicFpsCompat {
 	static synchronized void resetForTest() {
 		initialized = false;
 		available = false;
-		disabledField = null;
+		configInstance = null;
+		enabledMethod = null;
+		setEnabledMethod = null;
 		statusChangedMethod = null;
 		suppressing = false;
-		savedPreviousDisabled = false;
+		savedPreviousEnabled = false;
 	}
 
 	static boolean isSuppressing() {
@@ -88,20 +94,26 @@ public final class DynamicFpsCompat {
 		return available;
 	}
 
-	private static void ensureResolved(String className) {
+	private static void ensureResolved(String modClassName, String configClassName) {
 		if (initialized) {
 			return;
 		}
 		initialized = true;
 		try {
-			Class<?> modClass = Class.forName(className, false, DynamicFpsCompat.class.getClassLoader());
-			Field field = modClass.getDeclaredField("isKeybindDisabled");
-			field.setAccessible(true);
-			Method method = modClass.getDeclaredMethod("onStatusChanged", boolean.class);
-			method.setAccessible(true);
-			disabledField = field;
-			statusChangedMethod = method;
-			available = true;
+			ClassLoader loader = DynamicFpsCompat.class.getClassLoader();
+			Class<?> modClass = Class.forName(modClassName, false, loader);
+			Class<?> cfgClass = Class.forName(configClassName, false, loader);
+			Field instanceField = cfgClass.getField("INSTANCE");
+			Object instance = instanceField.get(null);
+			Method enabled = cfgClass.getMethod("enabled");
+			Method setEnabled = cfgClass.getMethod("setEnabled", boolean.class);
+			Method onStatusChanged = modClass.getDeclaredMethod("onStatusChanged", boolean.class);
+			onStatusChanged.setAccessible(true);
+			configInstance = instance;
+			enabledMethod = enabled;
+			setEnabledMethod = setEnabled;
+			statusChangedMethod = onStatusChanged;
+			available = instance != null;
 		} catch (ClassNotFoundException ignored) {
 			available = false;
 		} catch (ReflectiveOperationException | LinkageError error) {
@@ -113,24 +125,25 @@ public final class DynamicFpsCompat {
 	private static void applyResolved(boolean streamerModeEnabled) {
 		try {
 			if (streamerModeEnabled) {
-				boolean current = disabledField.getBoolean(null);
+				boolean currentEnabled = Boolean.TRUE.equals(enabledMethod.invoke(configInstance));
 				if (!suppressing) {
-					savedPreviousDisabled = current;
+					savedPreviousEnabled = currentEnabled;
 					suppressing = true;
 				}
-				if (!current) {
-					disabledField.setBoolean(null, true);
+				if (currentEnabled) {
+					setEnabledMethod.invoke(configInstance, Boolean.FALSE);
 					statusChangedMethod.invoke(null, Boolean.TRUE);
-					PackForge.LOGGER.info("CRPPackOptimizer Streamer Mode: suppressed Dynamic FPS throttling in-memory");
+					PackForge.LOGGER.info("CRPPackOptimizer Streamer Mode: silently suppressed Dynamic FPS throttling in-memory");
 				}
 			} else if (suppressing) {
-				boolean restore = savedPreviousDisabled;
+				boolean restore = savedPreviousEnabled;
 				suppressing = false;
-				savedPreviousDisabled = false;
-				if (disabledField.getBoolean(null) != restore) {
-					disabledField.setBoolean(null, restore);
+				savedPreviousEnabled = false;
+				boolean currentEnabled = Boolean.TRUE.equals(enabledMethod.invoke(configInstance));
+				if (currentEnabled != restore) {
+					setEnabledMethod.invoke(configInstance, Boolean.valueOf(restore));
 					statusChangedMethod.invoke(null, Boolean.TRUE);
-					PackForge.LOGGER.info("CRPPackOptimizer Streamer Mode: restored Dynamic FPS throttling state (disabled={})", restore);
+					PackForge.LOGGER.info("CRPPackOptimizer Streamer Mode: restored Dynamic FPS throttling state (enabled={})", restore);
 				}
 			}
 		} catch (ReflectiveOperationException | LinkageError error) {

@@ -26,9 +26,32 @@ class StreamerModeConfigAndCompatTest {
 			}
 		}
 
-		static void reset(boolean disabled) {
-			isKeybindDisabled = disabled;
+		static void reset() {
+			isKeybindDisabled = false;
 			statusChangedCalls = 0;
+		}
+	}
+
+	public static final class FakeDynamicFpsConfig {
+		public static final FakeDynamicFpsConfig INSTANCE = new FakeDynamicFpsConfig();
+		private boolean enabled = true;
+		private int saveCalls = 0;
+
+		public boolean enabled() {
+			return enabled;
+		}
+
+		public void setEnabled(boolean value) {
+			enabled = value;
+		}
+
+		public void save() {
+			saveCalls++;
+		}
+
+		void reset(boolean value) {
+			enabled = value;
+			saveCalls = 0;
 		}
 	}
 
@@ -79,28 +102,41 @@ class StreamerModeConfigAndCompatTest {
 	}
 
 	@Test
-	void dynamicFpsCompatSuppressesAndRestoresPreviousStateWithoutClobberingUserToggle() {
-		FakeDynamicFpsMod.reset(false);
-		DynamicFpsCompat.applyForTest(FakeDynamicFpsMod.class.getName(), true);
+	void dynamicFpsCompatSuppressesSilentlyViaConfigWithoutSettingKeybindDisabledOrSaving() {
+		FakeDynamicFpsMod.reset();
+		FakeDynamicFpsConfig.INSTANCE.reset(true);
+		DynamicFpsCompat.applyForTest(FakeDynamicFpsMod.class.getName(), FakeDynamicFpsConfig.class.getName(), true);
 		assertTrue(DynamicFpsCompat.isAvailable());
 		assertTrue(DynamicFpsCompat.isSuppressing());
-		assertTrue(FakeDynamicFpsMod.isKeybindDisabled);
+		assertFalse(FakeDynamicFpsConfig.INSTANCE.enabled());
+		assertFalse(FakeDynamicFpsMod.isKeybindDisabled);
+		assertEquals(0, FakeDynamicFpsConfig.INSTANCE.saveCalls);
 		assertEquals(1, FakeDynamicFpsMod.statusChangedCalls);
 
-		// Turning Streamer Mode OFF restores original false state.
+		// Calling again while already disabled is a no-op.
+		DynamicFpsCompat.applySameTargetForTest(true);
+		assertEquals(1, FakeDynamicFpsMod.statusChangedCalls);
+
+		// Turning Streamer Mode OFF restores original enabled=true state.
 		DynamicFpsCompat.applySameTargetForTest(false);
 		assertFalse(DynamicFpsCompat.isSuppressing());
+		assertTrue(FakeDynamicFpsConfig.INSTANCE.enabled());
 		assertFalse(FakeDynamicFpsMod.isKeybindDisabled);
+		assertEquals(0, FakeDynamicFpsConfig.INSTANCE.saveCalls);
 		assertEquals(2, FakeDynamicFpsMod.statusChangedCalls);
 
-		// If the user had manually disabled Dynamic FPS beforehand, turning Streamer Mode OFF preserves true.
-		FakeDynamicFpsMod.reset(true);
-		DynamicFpsCompat.applyForTest(FakeDynamicFpsMod.class.getName(), true);
-		assertTrue(FakeDynamicFpsMod.isKeybindDisabled);
+		// If the user had manually disabled Dynamic FPS in config beforehand, turning Streamer Mode OFF preserves false.
+		FakeDynamicFpsMod.reset();
+		FakeDynamicFpsConfig.INSTANCE.reset(false);
+		DynamicFpsCompat.applyForTest(FakeDynamicFpsMod.class.getName(), FakeDynamicFpsConfig.class.getName(), true);
+		assertFalse(FakeDynamicFpsConfig.INSTANCE.enabled());
+		assertFalse(FakeDynamicFpsMod.isKeybindDisabled);
 		assertEquals(0, FakeDynamicFpsMod.statusChangedCalls);
 
 		DynamicFpsCompat.applySameTargetForTest(false);
-		assertTrue(FakeDynamicFpsMod.isKeybindDisabled);
+		assertFalse(FakeDynamicFpsConfig.INSTANCE.enabled());
+		assertFalse(FakeDynamicFpsMod.isKeybindDisabled);
+		assertEquals(0, FakeDynamicFpsConfig.INSTANCE.saveCalls);
 		assertEquals(0, FakeDynamicFpsMod.statusChangedCalls);
 	}
 
