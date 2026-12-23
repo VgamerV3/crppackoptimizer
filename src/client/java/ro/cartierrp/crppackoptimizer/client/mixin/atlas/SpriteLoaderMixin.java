@@ -158,10 +158,12 @@ public abstract class SpriteLoaderMixin {
 		AtlasDiagnostics.Sample sample = diagnostics == null ? null : AtlasDiagnostics.start();
 		Throwable failure = null;
 		try {
-			SpriteMetadataCache.AtlasState state = SpriteMetadataCache.findState(this.location, sprites);
-			if (state == null) return original.call(sprites, mipLevel, executor);
-			return AtlasRetry.stitch(this.location, sprites, mipLevel, executor,
-				(originalSprites, originalMipLevel, originalExecutor) -> original.call(originalSprites, originalMipLevel, originalExecutor), state);
+			return AtlasLoadInvocation.callWithStitchAtlas(this.location, () -> {
+				SpriteMetadataCache.AtlasState state = SpriteMetadataCache.findState(this.location, sprites);
+				if (state == null) return original.call(sprites, mipLevel, executor);
+				return AtlasRetry.stitch(this.location, sprites, mipLevel, executor,
+					(originalSprites, originalMipLevel, originalExecutor) -> original.call(originalSprites, originalMipLevel, originalExecutor), state);
+			});
 		} catch (RuntimeException | Error error) {
 			failure = error;
 			throw error;

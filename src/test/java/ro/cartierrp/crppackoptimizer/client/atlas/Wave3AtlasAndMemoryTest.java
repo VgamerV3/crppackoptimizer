@@ -68,6 +68,104 @@ class Wave3AtlasAndMemoryTest {
 	}
 
 	@Test
+	void itemsAtlasRoundsUpToPowerOfTwoWhileBlocksStaysSkylinePacked() {
+		assertTrue(SkylineAtlasPacker.requiresPowerOfTwo("minecraft:textures/atlas/items.png"));
+		assertTrue(SkylineAtlasPacker.requiresPowerOfTwo("textures/atlas/items.png"));
+		assertTrue(SkylineAtlasPacker.requiresPowerOfTwo("custom:textures/atlas/items.png"));
+		assertFalse(SkylineAtlasPacker.requiresPowerOfTwo("minecraft:textures/atlas/blocks.png"));
+		assertFalse(SkylineAtlasPacker.requiresPowerOfTwo("minecraft:textures/atlas/particles.png"));
+		assertFalse(SkylineAtlasPacker.requiresPowerOfTwo("minecraft:textures/atlas/items_extra.png"));
+		assertFalse(SkylineAtlasPacker.requiresPowerOfTwo(null));
+		assertFalse(SkylineAtlasPacker.requiresPowerOfTwo(""));
+
+		// Verify exact PoT rounding (including real-world 8128x7808 -> 8192x8192 case).
+		int[] samples = {1, 2, 3, 63, 64, 65, 511, 512, 513, 4096, 7808, 8128, 8192, 8193, 16384};
+		for (int v : samples) {
+			assertEquals(
+				net.minecraft.util.Mth.smallestEncompassingPowerOfTwo(v),
+				SkylineAtlasPacker.smallestEncompassingPowerOfTwo(v),
+				"Mismatch for value " + v
+			);
+		}
+		assertEquals(0, SkylineAtlasPacker.smallestEncompassingPowerOfTwo(0));
+		assertEquals(8192, SkylineAtlasPacker.smallestEncompassingPowerOfTwo(8128));
+		assertEquals(8192, SkylineAtlasPacker.smallestEncompassingPowerOfTwo(7808));
+
+		// Single non-PoT rect: 8128x7808 stays tight for blocks.png, rounds to 8192x8192 for items.png.
+		List<SkylineAtlasPacker.Rect> nonPotRect = List.of(new SkylineAtlasPacker.Rect(0, 8128, 7808));
+		SkylineAtlasPacker.Result blocksResult = SkylineAtlasPacker.packForAtlas(
+			"minecraft:textures/atlas/blocks.png", nonPotRect, 16384, 16384, 64
+		);
+		SkylineAtlasPacker.Result itemsResult = SkylineAtlasPacker.packForAtlas(
+			"minecraft:textures/atlas/items.png", nonPotRect, 16384, 16384, 64
+		);
+		assertTrue(blocksResult.success());
+		assertTrue(itemsResult.success());
+		assertEquals(8128, blocksResult.width());
+		assertEquals(7808, blocksResult.height());
+		assertEquals(8192, itemsResult.width());
+		assertEquals(8192, itemsResult.height());
+		assertEquals(blocksResult.placements(), itemsResult.placements());
+
+		// Verify exact float32 UV division for power-of-two items atlas (zero mantissa error).
+		for (int texel = 0; texel < itemsResult.width(); texel += 17) {
+			float uv = (float) texel / (float) itemsResult.width();
+			assertEquals(texel, uv * (float) itemsResult.width(), 0.0f);
+		}
+
+		// Verify AtlasLoadInvocation stitch-atlas scoping cleanly sets and restores ThreadLocal.
+		net.minecraft.resources.Identifier blocksId = net.minecraft.resources.Identifier.withDefaultNamespace("textures/atlas/blocks.png");
+		net.minecraft.resources.Identifier itemsId = net.minecraft.resources.Identifier.withDefaultNamespace("textures/atlas/items.png");
+		assertNull(AtlasLoadInvocation.currentStitchAtlas());
+		AtlasLoadInvocation.callWithStitchAtlas(blocksId, () -> {
+			assertEquals(blocksId, AtlasLoadInvocation.currentStitchAtlas());
+			assertFalse(SkylineAtlasPacker.requiresPowerOfTwo(AtlasLoadInvocation.currentStitchAtlas().toString()));
+			AtlasLoadInvocation.callWithStitchAtlas(itemsId, () -> {
+				assertEquals(itemsId, AtlasLoadInvocation.currentStitchAtlas());
+				assertTrue(SkylineAtlasPacker.requiresPowerOfTwo(AtlasLoadInvocation.currentStitchAtlas().toString()));
+				return null;
+			});
+			assertEquals(blocksId, AtlasLoadInvocation.currentStitchAtlas());
+			return null;
+		});
+		assertNull(AtlasLoadInvocation.currentStitchAtlas());
+
+		// Multi-rect stress case: blocks.png stays smaller/NPOT while items.png rounds both axes to PoT.
+		Random rng = new Random(1337);
+		List<SkylineAtlasPacker.Rect> rects = new ArrayList<>();
+		int[] sizes = {16, 32, 64, 128, 256, 512};
+		for (int i = 0; i < 300; i++) {
+			rects.add(new SkylineAtlasPacker.Rect(i, sizes[rng.nextInt(sizes.length)], sizes[rng.nextInt(sizes.length)]));
+		}
+		rects.sort((a, b) -> {
+			int c = Integer.compare(b.height(), a.height());
+			return c != 0 ? c : Integer.compare(b.width(), a.width());
+		});
+		SkylineAtlasPacker.Result blocksMulti = SkylineAtlasPacker.packForAtlas(
+			"minecraft:textures/atlas/blocks.png", rects, 16384, 16384, 64
+		);
+		SkylineAtlasPacker.Result itemsMulti = SkylineAtlasPacker.packForAtlas(
+			"minecraft:textures/atlas/items.png", rects, 16384, 16384, 64
+		);
+		assertTrue(blocksMulti.success());
+		assertTrue(itemsMulti.success());
+		assertEquals(blocksMulti.placements(), itemsMulti.placements());
+		assertEquals(0, Integer.bitCount(itemsMulti.width()) == 1 ? 0 : 1, "items width must be PoT: " + itemsMulti.width());
+		assertEquals(0, Integer.bitCount(itemsMulti.height()) == 1 ? 0 : 1, "items height must be PoT: " + itemsMulti.height());
+		assertTrue(blocksMulti.width() <= itemsMulti.width());
+		assertTrue(blocksMulti.height() <= itemsMulti.height());
+		assertTrue((long) blocksMulti.width() * blocksMulti.height() < (long) itemsMulti.width() * itemsMulti.height());
+
+		// Non-PoT maxWidth clamp prevents returning dimensions larger than GPU limit.
+		SkylineAtlasPacker.Result clamped = SkylineAtlasPacker.packForAtlas(
+			"minecraft:textures/atlas/items.png", nonPotRect, 8150, 8150, 64
+		);
+		assertTrue(clamped.success());
+		assertEquals(8150, clamped.width());
+		assertEquals(8150, clamped.height());
+	}
+
+	@Test
 	void atlasBandCompositorCopiesExactPixelsAndPaddingClampAcrossBands() {
 		int atlasW = 16;
 		int atlasH = 16;

@@ -12,6 +12,8 @@ import java.util.List;
  */
 public final class SkylineAtlasPacker {
 	public static final int DEFAULT_ALIGNMENT = 64;
+	public static final String ITEMS_ATLAS_ID = "minecraft:textures/atlas/items.png";
+	private static final String ITEMS_ATLAS_PATH = "textures/atlas/items.png";
 
 	public record Rect(int id, int width, int height) {}
 
@@ -20,6 +22,37 @@ public final class SkylineAtlasPacker {
 	public record Result(boolean success, int width, int height, List<Placement> placements, int failingId) {}
 
 	private SkylineAtlasPacker() {}
+
+	/**
+	 * Returns {@code true} for the items atlas, which must have power-of-two
+	 * dimensions so sprite UV divisions ({@code texel / width}) remain exact in
+	 * float32 without rounding error breaking shader face classification.
+	 */
+	public static boolean requiresPowerOfTwo(String atlasId) {
+		if (atlasId == null || atlasId.isEmpty()) {
+			return false;
+		}
+		return atlasId.equals(ITEMS_ATLAS_ID)
+			|| atlasId.equals(ITEMS_ATLAS_PATH)
+			|| atlasId.endsWith(":" + ITEMS_ATLAS_PATH);
+	}
+
+	/**
+	 * Smallest power of two {@code >= value} (matching {@code Mth.smallestEncompassingPowerOfTwo}),
+	 * clamped at {@code 1 << 30} to prevent signed integer overflow.
+	 */
+	public static int smallestEncompassingPowerOfTwo(int value) {
+		if (value <= 1) {
+			return Math.max(0, value);
+		}
+		int v = value - 1;
+		v |= v >>> 1;
+		v |= v >>> 2;
+		v |= v >>> 4;
+		v |= v >>> 8;
+		v |= v >>> 16;
+		return v < 0 ? (1 << 30) : v + 1;
+	}
 
 	public static int alignmentForMip(int mipLevel) {
 		int mipAlign = mipLevel <= 0 ? 1 : (1 << Math.min(mipLevel, 10));
@@ -33,6 +66,32 @@ public final class SkylineAtlasPacker {
 		int a = Math.max(1, alignment);
 		int rem = value % a;
 		return rem == 0 ? value : value + (a - rem);
+	}
+
+	/**
+	 * Packs {@code rects} for {@code atlasId}, keeping tight NPOT Skyline-BL
+	 * dimensions for most atlases and rounding {@code width}/{@code height} up
+	 * to power-of-two for atlases where {@link #requiresPowerOfTwo(String)} is {@code true}.
+	 */
+	public static Result packForAtlas(String atlasId, List<Rect> rects, int maxWidth, int maxHeight, int alignment) {
+		return pack(rects, maxWidth, maxHeight, alignment, requiresPowerOfTwo(atlasId));
+	}
+
+	/**
+	 * Packs {@code rects} and optionally rounds the resulting storage dimensions
+	 * up to the smallest encompassing power of two (clamped to {@code maxWidth x maxHeight}).
+	 */
+	public static Result pack(List<Rect> rects, int maxWidth, int maxHeight, int alignment, boolean roundToPowerOfTwo) {
+		Result result = pack(rects, maxWidth, maxHeight, alignment);
+		if (!roundToPowerOfTwo || !result.success()) {
+			return result;
+		}
+		int width = Math.min(maxWidth, smallestEncompassingPowerOfTwo(result.width()));
+		int height = Math.min(maxHeight, smallestEncompassingPowerOfTwo(result.height()));
+		if (width == result.width() && height == result.height()) {
+			return result;
+		}
+		return new Result(true, width, height, result.placements(), result.failingId());
 	}
 
 	/**

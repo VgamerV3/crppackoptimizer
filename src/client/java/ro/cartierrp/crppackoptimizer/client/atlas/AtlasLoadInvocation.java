@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 /** Invocation identity explicitly carried across sprite preparation executor boundaries. */
 public final class AtlasLoadInvocation {
 	private static final ThreadLocal<AtlasLoadInvocation> CURRENT = new ThreadLocal<>();
+	private static final ThreadLocal<Identifier> CURRENT_STITCH_ATLAS = new ThreadLocal<>();
 	private final Identifier atlas;
 	private final boolean resourcePackUnboundedOwner;
 	private final AtlasDiagnostics diagnostics;
@@ -20,6 +21,26 @@ public final class AtlasLoadInvocation {
 	}
 
 	public static AtlasLoadInvocation current() { return CURRENT.get(); }
+
+	public static Identifier currentStitchAtlas() {
+		Identifier explicit = CURRENT_STITCH_ATLAS.get();
+		if (explicit != null) {
+			return explicit;
+		}
+		AtlasLoadInvocation invocation = CURRENT.get();
+		return invocation == null ? null : invocation.atlas;
+	}
+
+	public static <T> T callWithStitchAtlas(Identifier atlas, Supplier<T> action) {
+		Identifier previous = CURRENT_STITCH_ATLAS.get();
+		CURRENT_STITCH_ATLAS.set(atlas);
+		try {
+			return action.get();
+		} finally {
+			if (previous == null) CURRENT_STITCH_ATLAS.remove();
+			else CURRENT_STITCH_ATLAS.set(previous);
+		}
+	}
 
 	public AtlasDiagnostics diagnostics() { return diagnostics; }
 
