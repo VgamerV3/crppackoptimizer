@@ -94,7 +94,10 @@
 		"tick.RemoteFriendListSuppressMixin",
 		"tick.SuppressTelemetryMixin",
 		"tick.VisualPickCacheMixin",
+		"ui.FramerateLimitTrackerMixin",
 		"ui.LoadingOverlayMixin",
+		"ui.PauseScreenMixin",
+		"ui.StreamerFocusMixin",
 		"ui.UiEscInterceptMixin",
 		"observe.LoadingOverlayTraceMixin"
 	],

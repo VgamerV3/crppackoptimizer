@@ -17,12 +17,14 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public final class PackForgeConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	// Version 15 changes only the missing atlas-cap default; explicit saved choices remain intact.
 	private static final int CURRENT_VERSION = 15;
 	private static volatile Cfg INSTANCE;
+	private static volatile Consumer<Boolean> STREAMER_MODE_LISTENER = ignored -> {};
 
 	public static final class Cfg {
 		public int configVersion = CURRENT_VERSION;
@@ -103,6 +105,7 @@ public final class PackForgeConfig {
 		public boolean crpHandshakeEnabled = true;
 		public boolean lowTierChatCapEnabled = true;
 		public int lowTierChatHistoryLimit = 50;
+		public boolean streamerMode = false;
 	}
 
 	public record SaveResult(boolean successful, String errorMessage) {
@@ -172,6 +175,20 @@ public final class PackForgeConfig {
 		SaveResult result = write(candidate);
 		if (result.successful()) {
 			INSTANCE = candidate;
+		}
+		return result;
+	}
+
+	public static void registerStreamerModeListener(Consumer<Boolean> listener) {
+		STREAMER_MODE_LISTENER = listener != null ? listener : ignored -> {};
+	}
+
+	public static synchronized SaveResult setStreamerMode(boolean enabled) {
+		Cfg candidate = copyOf(get());
+		candidate.streamerMode = enabled;
+		SaveResult result = applyAndSave(candidate);
+		if (result.successful()) {
+			STREAMER_MODE_LISTENER.accept(enabled);
 		}
 		return result;
 	}
@@ -253,6 +270,7 @@ public final class PackForgeConfig {
 		copy.crpHandshakeEnabled = source.crpHandshakeEnabled;
 		copy.lowTierChatCapEnabled = source.lowTierChatCapEnabled;
 		copy.lowTierChatHistoryLimit = source.lowTierChatHistoryLimit;
+		copy.streamerMode = source.streamerMode;
 		return copy;
 	}
 
@@ -431,6 +449,7 @@ public final class PackForgeConfig {
 		if (!root.has("crpHandshakeEnabled")) { cfg.crpHandshakeEnabled = defaults.crpHandshakeEnabled; changed = true; }
 		if (!root.has("lowTierChatCapEnabled")) { cfg.lowTierChatCapEnabled = defaults.lowTierChatCapEnabled; changed = true; }
 		if (!root.has("lowTierChatHistoryLimit")) { cfg.lowTierChatHistoryLimit = defaults.lowTierChatHistoryLimit; changed = true; }
+		if (!root.has("streamerMode")) { cfg.streamerMode = defaults.streamerMode; changed = true; }
 
 		cfg.atlasCapPx = clamp(cfg.atlasCapPx, 16, 8192);
 		cfg.atlasRetryMaxAttempts = clamp(cfg.atlasRetryMaxAttempts, 1, 10);

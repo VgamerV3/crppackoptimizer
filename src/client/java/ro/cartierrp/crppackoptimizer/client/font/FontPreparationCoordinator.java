@@ -256,10 +256,11 @@ public final class FontPreparationCoordinator implements AutoCloseable {
 	}
 
 	static int supportedCountWithoutAllocation(GlyphProvider provider) {
-		if (provider.getClass() == AllMissingGlyphProvider.class) return 0;
+		GlyphProvider actual = NonClosingGlyphProvider.unwrap(provider);
+		if (actual.getClass() == AllMissingGlyphProvider.class) return 0;
 		// SpaceProvider returns an unmodifiable view of its existing primitive map's keys.
-		if (provider.getClass() == SpaceProvider.class) return provider.getSupportedGlyphs().size();
-		if (!(provider instanceof FontProviderGlyphMapAccessor accessor)) return -1;
+		if (actual.getClass() == SpaceProvider.class) return actual.getSupportedGlyphs().size();
+		if (!(actual instanceof FontProviderGlyphMapAccessor accessor)) return -1;
 		int[] count = {0};
 		accessor.crppackoptimizer$glyphMap().forEach((codepoint, glyph) -> count[0]++);
 		return count[0];
@@ -383,7 +384,7 @@ public final class FontPreparationCoordinator implements AutoCloseable {
 	static boolean known(List<GlyphProvider.Conditional> providers) {
 		for (GlyphProvider.Conditional conditional : providers) {
 			if (conditional.filter().getClass() != FontOption.Filter.class) return false;
-			GlyphProvider provider = conditional.provider();
+			GlyphProvider provider = NonClosingGlyphProvider.unwrap(conditional.provider());
 			Class<?> type = provider.getClass();
 			if (type != SpaceProvider.class && type != BitmapProvider.class && type != UnihexProvider.class
 				&& type != TrueTypeGlyphProvider.class && type != AllMissingGlyphProvider.class) return false;

@@ -111,6 +111,7 @@ public final class FeatureFlags {
 	public static boolean crpHandshakeEnabled() { return PackForgeConfig.get().crpHandshakeEnabled; }
 	public static boolean lowTierChatCapEnabled() { return PackForgeConfig.get().lowTierChatCapEnabled; }
 	public static int lowTierChatHistoryLimit() { return PackForgeConfig.get().lowTierChatHistoryLimit; }
+	public static boolean streamerModeEnabled() { return PackForgeConfig.get().streamerMode; }
 
 	private FeatureFlags() {}
 }

@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.List;
@@ -35,10 +36,10 @@ public abstract class FontSetMixin implements PackForgeFontSetAccess {
 		boolean optimized = false;
 		try {
 			FontPreparedSelection selection = FontSelectionRegistry.currentSelection(options);
-			if (selection == null) {
+			if (selection == null || !crppackoptimizer$matchesProviders(selection, providers)) {
 				selection = FontSelectionRegistry.currentSelection(providers, options);
 			}
-			if (selection == null) {
+			if (selection == null || !crppackoptimizer$matchesProviders(selection, providers)) {
 				original.call(providers, options);
 				return;
 			}
@@ -56,5 +57,23 @@ public abstract class FontSetMixin implements PackForgeFontSetAccess {
 		this.crppackoptimizer$resetTextures();
 		this.glyphsByWidth.putAll(selection.glyphsByWidth());
 		this.activeProviders = selection.activeProviders();
+	}
+
+	@Unique
+	private static boolean crppackoptimizer$matchesProviders(
+		FontPreparedSelection selection,
+		List<GlyphProvider.Conditional> providers
+	) {
+		List<GlyphProvider.Conditional> expected = selection.providers();
+		if (expected.size() != providers.size()) {
+			return false;
+		}
+		for (int i = 0; i < expected.size(); i++) {
+			if (expected.get(i).provider() != providers.get(i).provider()
+				|| expected.get(i).filter() != providers.get(i).filter()) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

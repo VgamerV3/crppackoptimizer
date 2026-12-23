@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import ro.cartierrp.crppackoptimizer.client.font.NonClosingGlyphProvider;
 import ro.cartierrp.crppackoptimizer.config.FeatureFlags;
 
 import java.io.IOException;
@@ -21,6 +22,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Reuses the parsed {@link UnihexProvider} across resource reloads when the
  * backing {@code hexFile}, {@code sizeOverrides}, and source pack ID are unchanged.
+ *
+ * <p>Cached instances are wrapped in {@link NonClosingGlyphProvider} so
+ * {@code FontManager.apply()} reload cleanup or outer lazy wrappers cannot close
+ * the shared provider across reloads.</p>
  */
 @Mixin(UnihexProvider.Definition.class)
 public abstract class UnihexProviderMixin {
@@ -51,11 +56,13 @@ public abstract class UnihexProviderMixin {
 		UnihexCacheKey key = new UnihexCacheKey(this.hexFile, packId, List.copyOf(this.sizeOverrides));
 		GlyphProvider cached = CRPPACKOPTIMIZER$UNIHEX_CACHE.get(key);
 		if (cached != null) {
-			return cached;
+			return NonClosingGlyphProvider.wrap(cached);
 		}
 		GlyphProvider loaded = original.call(resourceManager);
-		if (loaded != null) {
-			CRPPACKOPTIMIZER$UNIHEX_CACHE.put(key, loaded);
+		// Never cache a wrapper (e.g. fastboot26 LazyUnihexGlyphProvider) that can be permanently closed on reload.
+		if (loaded != null && loaded.getClass() == UnihexProvider.class) {
+			GlyphProvider existing = CRPPACKOPTIMIZER$UNIHEX_CACHE.putIfAbsent(key, loaded);
+			return NonClosingGlyphProvider.wrap(existing != null ? existing : loaded);
 		}
 		return loaded;
 	}
